@@ -983,7 +983,7 @@ export class GameEngine {
         const x = -17 + 2.2 * drift;
         const z = 16 + 1.8 * drift;
         this.camera.position.set(x, 12.7 + .55 * drift, z);
-        this.camera.lookAt(portrait ? 1.5 : -4, portrait ? .1 : 2.4, -9);
+        this.camera.lookAt(portrait ? 1.5 : -4, portrait ? -2 : 2.4, -9);
       } else {
         this.cameraCtrl.update(
           this.camera,

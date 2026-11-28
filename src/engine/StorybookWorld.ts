@@ -625,7 +625,8 @@ export function createStorybookHaven(assets: StorybookAssets): StorybookHaven {
     ribbons.add(bend);
   }
   group.add(fountain, basin, ribbons);
-  obstacles.push({ x: 0, z: 0, radius: 2.4, height: 1.28 });
+  // Keep the orbital camera clear of the basin's foreground, including its water jets.
+  obstacles.push({ x: 0, z: 0, radius: 2.4, height: 2.9 });
   updates.push((dt) => { ribbons.rotation.y += dt * .49; });
 
   assembleWall(group, assets, obstacles);
