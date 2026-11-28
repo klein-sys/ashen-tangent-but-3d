@@ -44,3 +44,9 @@ npm run build   # TypeScript type-check + Vite production build
 npm run dev     # Start local Vite dev server
 ```
 
+### Play offline
+
+Open `Ashen Tangent.html` in Chrome or Edge to play from a local file. The file includes the game, models, music, voices, and opening cinematic. Offline saves live in the browser for that copy of the file.
+
+Build a new copy with `npm run build:offline`. The file is written to `offline/Ashen Tangent.html`.
+

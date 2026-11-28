@@ -32,8 +32,10 @@ export interface StorybookAssets {
   get(name: StorybookAsset): ArtModel;
 }
 
-export async function loadStorybookArt(base = import.meta.env.BASE_URL): Promise<StorybookAssets> {
-  const loader = new GLTFLoader();
+export async function loadStorybookArt(base = import.meta.env.BASE_URL, resolveAsset?: (url: string) => string): Promise<StorybookAssets> {
+  const manager = new THREE.LoadingManager();
+  if (resolveAsset) manager.setURLModifier(resolveAsset);
+  const loader = new GLTFLoader(manager);
   const models = new Map(await Promise.all(assetNames.map(async (name) =>
     [name, await loader.loadAsync(base + 'models/' + name + '.glb')] as const,
   )));

@@ -1,11 +1,21 @@
 import type { GameSettings } from '../engine/GraphicsSettings';
 
 const STALL_TIMEOUT_MS = 5000;
+const EMBEDDED_MP4 = 'data:video/mp4;base64,';
 
 export class OpeningCinematic {
   private finish: (() => void) | null = null;
+  private readonly url: string;
 
-  constructor(private readonly mount: HTMLElement, private readonly url: string) {}
+  constructor(private readonly mount: HTMLElement, url: string) {
+    this.url = url;
+    if (url.startsWith(EMBEDDED_MP4)) {
+      const data = atob(url.slice(EMBEDDED_MP4.length));
+      const bytes = new Uint8Array(data.length);
+      for (let i = 0; i < data.length; i++) bytes[i] = data.charCodeAt(i);
+      this.url = URL.createObjectURL(new Blob([bytes], { type: 'video/mp4' }));
+    }
+  }
 
   public get active(): boolean {
     return this.finish !== null;

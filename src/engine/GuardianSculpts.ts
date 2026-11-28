@@ -573,6 +573,28 @@ function dragonEye(): PixelCanvas {
   return canvas;
 }
 
+function dragonEyeEnamel() {
+  const material = enamel(dragonEye());
+  const closure = { value: 0 };
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.eyeClosure = closure;
+    shader.fragmentShader = `uniform float eyeClosure;\n${shader.fragmentShader}`.replace('#include <map_fragment>', `
+      #include <map_fragment>
+      vec2 eye = (vMapUv - vec2(.53, .525)) / vec2(.425, .337);
+      float taper = sqrt(max(0.0, 1.0 - eye.x * eye.x));
+      float join = -.13 * taper;
+      float upper = mix(.93 * taper, join, eyeClosure);
+      float lower = mix(-.96 * taper, join, eyeClosure);
+      float gap = min(upper - eye.y, eye.y - lower);
+      float outside = max(1.0 - smoothstep(-.037, .060, gap), smoothstep(.94, 1.0, eyeClosure));
+      float shell = 1.0 - smoothstep(.87, 1.035, length(eye));
+      vec3 lid = mix(vec3(.28, .078, .044), vec3(.063, .025, .028), 1.0 - smoothstep(.015, .095, abs(gap)));
+      diffuseColor.rgb = mix(diffuseColor.rgb, lid, outside * shell);
+    `);
+  };
+  return { material, closure };
+}
+
 export function buildDragon(body: THREE.Group): BossBuild {
   const rust = 0xab4c41;
   const flame = 0xd56945;
@@ -660,9 +682,9 @@ export function buildDragon(body: THREE.Group): BossBuild {
   painted(head, sweep([[0, 0.034, 0.29], [0, 0.02, 0.6], [0, 0.04, 0.95]], [
     [0, 0.42], [0.61, 0.415], [1, 0.29],
   ], 5, { radial: 8, scaleX: () => 1.22, scaleY: () => 0.61 }), peach);
-  const eyes = enamel(dragonEye());
+  const eyes = dragonEyeEnamel();
   for (const side of [-1, 1]) {
-    const eye = facePatch(head, eyes, [side * 0.565, 0.29, 0.328], 0.29, 0.207, 0.066);
+    const eye = facePatch(head, eyes.material, [side * 0.565, 0.29, 0.328], 0.29, 0.207, 0.066);
     eye.rotation.y = side * 0.91;
     const eyeCenter = joint(head, side * 0.617, 0.29, 0.369);
     eyeCenter.name = side === 1 ? 'dragon_eye_left' : 'dragon_eye_right';
@@ -727,13 +749,16 @@ export function buildDragon(body: THREE.Group): BossBuild {
   const end = v3(0, 0, 0);
   return {
     coreMesh, wingLeft, wingRight, neckSegments, tailSegments, orbitParts: [],
-    animate(dt, { phase, time, slope }) {
+    animate(dt, { phase, time, slope, eyeClosure }) {
       const pose = poses[phase];
       jawOpen = approach(jawOpen, pose.open, 11, dt);
       tilt = approach(tilt, pose.tilt, 5, dt);
       heat = approach(heat, pose.heat, 6, dt);
       jaw.rotation.x = jawOpen;
       head.rotation.set(tilt + Math.sin(time * 1.2) * 0.04, Math.sin(time * 0.71) * 0.11, -Math.sin(time * 1.1) * 0.025);
+      const blinkTime = THREE.MathUtils.euclideanModulo(time + .7, 4.3);
+      const blink = 1 - THREE.MathUtils.smoothstep(Math.abs(blinkTime - .14), .016, .14);
+      eyes.closure.value = THREE.MathUtils.clamp(eyeClosure ?? (phase === 'TELEGRAPH' ? 0 : blink), 0, 1);
       forelegs.forEach(({ upper, lower, shoulder, foot, bend }, i) => {
         shoulder.y = 1.53 + Math.sin(time * 2.7 + i * 0.5) * 0.033 - tilt * 0.14;
         solveTwoBoneArm(shoulder, foot, 0.79, 0.69, bend, elbow, end);

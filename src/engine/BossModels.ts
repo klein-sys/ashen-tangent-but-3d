@@ -11,6 +11,8 @@ export interface BossAnimContext {
   readonly theta: number;
   /** |f′(θ)| of the active wave, used to intensify effects. */
   readonly slope: number;
+  /** Optional eye closure for authored dragon shots, from open (0) to shut (1). */
+  readonly eyeClosure?: number;
 }
 
 export interface BossRig {
@@ -86,6 +88,7 @@ export function createBossModel(id: BossId): BossRig {
         phase: ctx.phase,
         theta: Number.isFinite(ctx.theta) ? ctx.theta : 0,
         slope: Number.isFinite(ctx.slope) ? Math.min(ctx.slope, 50) : 0,
+        eyeClosure: Number.isFinite(ctx.eyeClosure) ? ctx.eyeClosure : undefined,
       });
     },
   };

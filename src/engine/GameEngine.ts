@@ -1366,11 +1366,9 @@ export class GameEngine {
     if (this.bladeSwingTimer > 0) {
       this.bladeSwingTimer = Math.max(0, this.bladeSwingTimer - dt);
       const swing = Math.sin((this.bladeSwingTimer / 0.25) * Math.PI);
-      this.playerRig.bladePivot.rotation.x = -swing * 1.25;
       this.playerRig.firstPersonBlade.rotation.x = -swing * 0.78;
       this.playerRig.firstPersonBlade.rotation.z = swing * 0.25;
     } else {
-      this.playerRig.bladePivot.rotation.x = 0;
       this.playerRig.firstPersonBlade.rotation.x = Math.sin(this.totalTime * 2.4) * 0.015;
       this.playerRig.firstPersonBlade.rotation.z = 0;
     }

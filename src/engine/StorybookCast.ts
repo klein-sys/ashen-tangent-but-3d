@@ -104,13 +104,21 @@ export function createStorybookPlayer(assets: StorybookAssets) {
   const hand = figure.anatomy.getObjectByName('arm-right') ?? figure.anatomy;
   const grip = new THREE.Group();
   grip.name = 'spellblade-right-hand';
-  grip.position.set(0,-.102,.034);
+  // The Kenney arm joint is at the shoulder. The glove sits outboard in bind pose.
+  grip.position.set(-.228, -.032, .065);
+  grip.rotation.set(.83, -.12, .23);
   grip.scale.setScalar(1/figure.scale);
   hand.add(grip);
   grip.add(bladePivot);
-  const edge = panel(assets,'people/weapon-sword', 0,-.15,0,.25,1.30,.12);
-  edge.rotation.x = .64;
-  bladePivot.add(edge);
+  const sword = assets.get('people/weapon-sword').scene.clone();
+  const swordScale = 2.45;
+  // The handle occupies y=-.078 to 0 in the source model, with the blade along +Y.
+  sword.position.y = .038 * swordScale;
+  sword.scale.setScalar(swordScale);
+  sword.traverse((part) => {
+    if (part instanceof THREE.Mesh) part.castShadow = part.receiveShadow = true;
+  });
+  bladePivot.add(sword);
   const medallion = new THREE.Group();
   medallion.position.set(0,1.33,-.265);
   const wheel = craft(new THREE.TorusGeometry(.36,.031,6,8),0xc3964f);
