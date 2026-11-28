@@ -1,4 +1,5 @@
 import { BOSS_CONFIGS, BOSS_ORDER, type BossId } from '../bosses/bossDefinitions';
+import { FOLIO_ASTROLABE, folioIcon, folioPortrait, LANDMARK_ICONS } from './FolioArt';
 import type { BossRuntime } from '../bosses/bossAI';
 import type { CameraPOV } from '../camera/DualCameraController';
 import type { PlayerState } from '../combat/resonanceCombat';
@@ -188,9 +189,7 @@ export class GameUI {
             <span class="minimap-compass-n">N</span>
           </div>
           <button id="minimap-expand-btn" class="minimap-expand-btn" aria-label="Expand Atlas">
-            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2">
-              <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>
-            </svg>
+            ${folioIcon('compass')}
           </button>
         </div>
         <div class="vitals-pod">
@@ -205,9 +204,7 @@ export class GameUI {
             <div class="xp-mini-track"><div id="xp-fill" class="xp-fill" style="width:0%"></div></div>
           </div>
           <button id="flask-pill" class="flask-pill" title="Heal Flask (R)">
-            <svg class="flask-icon" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M9 2h6v2h-1v2.2l4.8 8.8c.8 1.5-.3 3.3-2 3.3H7.2c-1.7 0-2.8-1.8-2-3.3L10 6.2V4H9V2z"/>
-            </svg>
+            ${folioIcon('flask')}
             <span id="flask-label">3</span>
           </button>
         </div>
@@ -222,7 +219,7 @@ export class GameUI {
 
       <!-- Top Center: Subtle Transient Region Banner -->
       <div id="region-banner" class="region-banner">
-        <span class="region-crown">✧ SUNLIT VALLEY ✧</span>
+        <span class="region-crown">${folioIcon('compass')} SUNLIT VALLEY</span>
         <span id="region-title" class="region-title">Adventurer's Plaza</span>
         <span id="region-sub" class="region-sub">Waypoint Shrine</span>
       </div>
@@ -231,34 +228,25 @@ export class GameUI {
       <div class="hud-top-right interactive">
         <div id="fps-badge" class="fps-pill hidden">60 FPS</div>
         <button id="btn-fullscreen" class="circle-btn" title="Toggle Fullscreen (F11 / Tap)">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>
-          </svg>
+          ${folioIcon('expand')}
           <span class="btn-subtext">FULL</span>
         </button>
         <button id="btn-pov" class="circle-btn" title="Toggle 3rd / 1st POV (V)">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="12" cy="12" r="3"/><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
-          </svg>
+          ${folioIcon('eye')}
           <span class="btn-subtext">3RD</span>
         </button>
         <button id="btn-menu" class="circle-btn" title="Menu & Settings (Esc)">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M4 6h16M4 12h16M4 18h16"/>
-          </svg>
+          ${folioIcon('book')}
           <span class="btn-subtext">MENU</span>
         </button>
       </div>
 
       <!-- Center Screen: Reticle & Transient Toast -->
       <div class="center-crosshair">
-        <svg id="fp-reticle" class="fp-reticle hidden" viewBox="0 0 64 64">
-          <circle cx="32" cy="32" r="16" fill="none" stroke="#d5b868" stroke-width="1.4" stroke-dasharray="4 3"/>
-          <circle cx="32" cy="32" r="2.2" fill="#fff7e0"/>
-          <line x1="12" y1="32" x2="22" y2="32" stroke="#d5b868" stroke-width="1.4"/>
-          <line x1="42" y1="32" x2="52" y2="32" stroke="#d5b868" stroke-width="1.4"/>
-          <line x1="32" y1="12" x2="32" y2="22" stroke="#d5b868" stroke-width="1.4"/>
-          <line x1="32" y1="42" x2="32" y2="52" stroke="#d5b868" stroke-width="1.4"/>
+        <svg id="fp-reticle" class="fp-reticle hidden" viewBox="0 0 64 64" aria-hidden="true">
+          <path d="M28 14h8M50 28v8M28 50h8M14 28v8M20 20l12-6 12 6 6 12-6 12-12 6-12-6-6-12Z" fill="none" stroke="#254667" stroke-width="3.4"/>
+          <path d="M28 14h8M50 28v8M28 50h8M14 28v8M20 20l12-6 12 6 6 12-6 12-12 6-12-6-6-12Z" fill="none" stroke="#ffe4a4" stroke-width="1.4"/>
+          <circle cx="32" cy="32" r="2.2" fill="#ffe4a4" stroke="#254667"/>
         </svg>
       </div>
 
@@ -268,7 +256,7 @@ export class GameUI {
       <!-- Boss Encounter: Slender Centered Boss HP Bar + Single-Line Math Ribbon -->
       <div id="boss-hud" class="boss-hud hidden">
         <div class="boss-top-row">
-          <span id="boss-name" class="boss-name-label">Vespera, Astral Sylvan Witch</span>
+          <div class="boss-identity">${folioIcon('star')}<span id="boss-name" class="boss-name-label">Vespera, Astral Sylvan Witch</span></div>
           <span id="boss-status" class="boss-status-label">Phase Ward</span>
         </div>
         <div class="boss-bar-shell">
@@ -292,7 +280,7 @@ export class GameUI {
             </svg>
             <div class="medallion-meta">
               <span id="medallion-label" class="medallion-label">Cosine equipped</span>
-              <span class="medallion-hint">Sigils · Q</span>
+              <span class="medallion-hint">Sigils <kbd>Q</kbd></span>
             </div>
           </button>
         </div>
@@ -314,20 +302,20 @@ export class GameUI {
         <!-- Bottom Center: Horizontal Utility Bar (Town Warp, Heal, Interact, Sigils) -->
         <div id="mobile-utility-bar" class="mobile-utility-bar">
           <button id="m-town" class="m-util-btn" aria-label="Return to Solstice Haven">
-            <div class="m-util-icon">🏛️</div>
+            <div class="m-util-icon">${folioIcon('town')}</div>
             <span class="m-util-label">TOWN</span>
           </button>
           <button id="m-heal" class="m-util-btn" aria-label="Heal Flask">
-            <div class="m-util-icon">🧪</div>
+            <div class="m-util-icon">${folioIcon('flask')}</div>
             <span id="m-heal-badge" class="m-util-badge">3</span>
             <span class="m-util-label">HEAL</span>
           </button>
           <button id="m-talk" class="m-util-btn talk hidden" aria-label="Interact / Talk">
-            <div class="m-util-icon">💬</div>
+            <div class="m-util-icon" data-icon="speech">${folioIcon('speech')}</div>
             <span class="m-util-label">TALK</span>
           </button>
           <button id="m-sigils" class="m-util-btn" aria-label="Sigils" aria-haspopup="dialog">
-            <div class="m-util-icon">⚙️</div>
+            <div class="m-util-icon">${folioIcon('star')}</div>
             <span class="m-util-label">SIGILS</span>
           </button>
         </div>
@@ -336,25 +324,25 @@ export class GameUI {
         <div id="mobile-combat-arc" class="touch-combat-cluster">
           <!-- Primary Strike: Anchored prominently at right thumb rest -->
           <button id="m-attack" class="touch-arc-btn strike" aria-label="Basic Strike">
-            <div class="arc-btn-bg"></div>
+            <span class="arc-icon">${folioIcon('blade')}</span>
             <span class="arc-btn-title">STRIKE</span>
           </button>
 
           <!-- Swept Radial Orbit: DASH, CAST, JUMP, LOCK -->
           <button id="m-dodge" class="touch-arc-btn dash" aria-label="Dash / Dodge">
-            <span class="arc-icon">💨</span>
+            <span class="arc-icon">${folioIcon('dash')}</span>
             <span class="arc-label">DASH</span>
           </button>
           <button id="m-cast" class="touch-arc-btn cast" aria-label="Resonance Burst">
-            <span class="arc-icon">⚡</span>
+            <span class="arc-icon">${folioIcon('cast')}</span>
             <span class="arc-label">CAST</span>
           </button>
           <button id="m-jump" class="touch-arc-btn jump" aria-label="Jump">
-            <span class="arc-icon">▲</span>
+            <span class="arc-icon">${folioIcon('jump')}</span>
             <span class="arc-label">JUMP</span>
           </button>
           <button id="m-lock" class="touch-arc-btn lock" aria-label="Lock-On Target">
-            <span class="arc-icon">🎯</span>
+            <span class="arc-icon">${folioIcon('target')}</span>
             <span class="arc-label">LOCK</span>
           </button>
         </div>
@@ -369,7 +357,7 @@ export class GameUI {
       <!-- Interactive Dialogue & Quest Overlay -->
       <div id="dialogue-card" class="dialogue-card hidden interactive">
         <div class="dialogue-top">
-          <div id="dialogue-portrait" class="dialogue-portrait">🧙‍♂️</div>
+          <div id="dialogue-portrait" class="dialogue-portrait">${folioPortrait('aurelius')}</div>
           <div class="dialogue-speaker-meta">
             <span id="dialogue-speaker-name" class="dialogue-speaker-name">Archmage Aurelius</span>
             <span id="dialogue-speaker-title" class="dialogue-speaker-title">Guardian of the Astrolabe</span>
@@ -408,7 +396,7 @@ export class GameUI {
         <div class="cutscene-letterbox top"></div>
         <div class="cutscene-letterbox bottom"></div>
         <div id="boss-cutscene-banner" class="boss-cutscene-banner">
-          <div class="cutscene-crest">✧ SANCTUARY DOMAIN BREACHED ✧</div>
+          <div class="cutscene-crest">${FOLIO_ASTROLABE}</div>
           <h1 id="cutscene-boss-name" class="cutscene-boss-name">VESPERA</h1>
           <div id="cutscene-boss-title" class="cutscene-boss-title">Witch of the Sine Hollow · Sovereign of Phase Harmonics</div>
           <div id="cutscene-boss-formula" class="cutscene-boss-formula">Active Harmonic: f(θ) = sin(θ)</div>
@@ -538,6 +526,12 @@ export class GameUI {
       const button = document.createElement('button');
       button.className = 'sigil-choice';
       button.innerHTML = `
+        <span class="sigil-choice-emblem" aria-hidden="true">
+          <svg viewBox="0 0 32 28" fill="none">
+            <path d="M4 14h24M16 4v20" stroke="currentColor" stroke-width="0.7" opacity="0.38"/>
+            <path d="${SIGIL_SVG_PATHS[sigil.id]}" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+          </svg>
+        </span>
         <strong>${SIGIL_NAMES[sigil.id]}</strong>
         <span class="sigil-choice-formula">${sigil.shortFormula} <kbd>${index + 1}</kbd></span>
         <span class="sigil-choice-status">
@@ -648,9 +642,11 @@ export class GameUI {
     this.titleOverlay.innerHTML = `
       <div class="title-sidebar-content">
         <div class="title-card sidebar-view-pane">
-          <div class="title-crest">SUNLIT VALLEY</div>
-          <h1 class="title-main">ASHEN TANGENT</h1>
-          <p class="title-sub">A 3D Fantasy Action RPG · MATH 101</p>
+          <header class="title-cover">
+            <div class="title-crest">SUNLIT VALLEY</div>
+            <h1 class="title-main">ASHEN <span>TANGENT</span></h1>
+            ${FOLIO_ASTROLABE}
+          </header>
           <p class="title-desc">
             Explore Sunlit Valley and help protect Solstice Haven. Use trigonometric derivatives to break the
             guardians’ wards, recover three relics, and restore the Celestial Astrolabe.
@@ -663,28 +659,33 @@ export class GameUI {
             ${
               hasSave
                 ? `
-              <div class="save-status-badge">★ Saved Journey: ${saveSummary}</div>
+              <div class="save-status-badge">${folioIcon('save')} Saved Journey: ${saveSummary}</div>
               <div class="title-main-btns">
                 <button id="btn-continue" class="adv-btn primary glow-btn">
-                  <span>Continue Adventure</span>
+                  <span>Continue Adventure</span>${folioIcon('arrow')}
                 </button>
                 <button id="btn-new-game" class="adv-btn">New Adventure</button>
               </div>
               `
                 : `
-              <button id="start-hub-btn" class="adv-btn primary glow-btn" style="width:100%;">Enter Sunlit Valley</button>
+              <button id="start-hub-btn" class="adv-btn primary glow-btn"><span>Enter Sunlit Valley</span>${folioIcon('arrow')}</button>
               `
             }
             <div class="title-quick-warps">
-              <span class="warp-label">Quick Waypoints:</span>
-              <button id="start-witch-btn" class="adv-btn sm">Whispering Glade (sin/cos)</button>
-              <button id="start-lich-btn" class="adv-btn sm">Sunken Sun-Ruins (tan/cot)</button>
-              <button id="start-dragon-btn" class="adv-btn sm">Skyridge Peak (sec/csc)</button>
+              <span class="warp-label">Quick waypoints</span>
+              ${BOSS_ORDER.map((id) => {
+                const { biomeName, functions } = BOSS_CONFIGS[id];
+                return `<button id="start-${id}-btn" class="adv-btn waypoint-tile" data-waypoint="${id}">
+                  ${folioIcon(LANDMARK_ICONS[id])}
+                  <span class="waypoint-name">${biomeName}</span>
+                  <span class="waypoint-math">${functions.join(' / ')}</span>
+                </button>`;
+              }).join('')}
             </div>
             <div class="title-footer-row">
-              <button id="btn-title-fullscreen" class="adv-btn text-btn">⛶ Fullscreen View</button>
-              <button id="btn-title-controls" class="adv-btn text-btn">📖 Controls Guide</button>
-              <button id="btn-title-settings" class="adv-btn text-btn">⚙ Sanctuary Settings</button>
+              <button id="btn-title-fullscreen" class="adv-btn text-btn">${folioIcon('expand')} Fullscreen</button>
+              <button id="btn-title-controls" class="adv-btn text-btn">${folioIcon('book')} Controls</button>
+              <button id="btn-title-settings" class="adv-btn text-btn">${folioIcon('settings')} Settings</button>
             </div>
           </div>
         </div>
@@ -761,9 +762,8 @@ export class GameUI {
             </button>
           </div>
 
-          <div class="title-crest">✧ SANCTUARY CONFIGURATION ✧</div>
+          <div class="title-crest">${folioIcon('settings')} SANCTUARY</div>
           <h2 class="sidebar-section-title">SANCTUARY SETTINGS</h2>
-          <p class="sidebar-section-sub">Audio, visual fidelity & calculus presentation</p>
 
           <div class="sidebar-settings-list">
             <div class="setting-row">
@@ -1064,6 +1064,7 @@ export class GameUI {
     const choices = ['neg_sin', RESTORATION_SIGIL, 'sec2'] as const;
     this.restorationModal.innerHTML = `
       <div class="adventure-modal restoration-panel" role="dialog" aria-modal="true" aria-labelledby="restoration-title">
+        <div class="folio-heading-emblem">${FOLIO_ASTROLABE}</div>
         <h2 id="restoration-title">Restore the Celestial Astrolabe</h2>
         <p>Aurelius · All three relics are in place. Match the wave to its derivative to bring the Astrolabe back to life.</p>
         <p class="restoration-wave">f(θ) = ${RESTORATION_WAVE}(θ)</p>
@@ -1228,21 +1229,21 @@ export class GameUI {
     this.settingsModal.innerHTML = `
       <div class="adventure-modal settings-card pause-modal">
         <div class="modal-tabs">
-          <button id="tab-gameplay" class="tab-btn ${activeTab === 'gameplay' ? 'active' : ''}">✧ SANCTUARY RESUME ✧</button>
-          <button id="tab-controls" class="tab-btn ${activeTab === 'controls' ? 'active' : ''}">CONTROLS (PC & MOBILE)</button>
-          <button id="tab-dev" class="tab-btn ${activeTab === 'dev' ? 'active' : ''}">MATH 101 & DEV</button>
+          <button id="tab-gameplay" class="tab-btn ${activeTab === 'gameplay' ? 'active' : ''}">${folioIcon('book')} Sanctuary</button>
+          <button id="tab-controls" class="tab-btn ${activeTab === 'controls' ? 'active' : ''}">${folioIcon('compass')} Controls</button>
+          <button id="tab-dev" class="tab-btn ${activeTab === 'dev' ? 'active' : ''}">${folioIcon('star')} Math 101 & Dev</button>
         </div>
 
         <div id="tab-body-gameplay" class="tab-body ${activeTab === 'gameplay' ? '' : 'hidden'}">
           <!-- Hero Status Card -->
           <div class="hero-pause-card">
             <div class="hero-pause-header">
-              <div class="hero-pause-avatar">⚔️</div>
+              <div class="hero-pause-avatar">${folioIcon('blade')}</div>
               <div class="hero-pause-meta">
                 <div class="hero-pause-title">ASTRAL SPELLBLADE</div>
                 <div class="hero-pause-sub">Level ${progression ? progression.level : 1} · ${progSummary}</div>
               </div>
-              <div class="hero-pause-badge">SANCTUARY</div>
+
             </div>
 
             <div class="hero-pause-stats">
@@ -1273,40 +1274,40 @@ export class GameUI {
           <!-- Adventurer Satchel Card -->
           <div class="satchel-card">
             <div class="satchel-header">
-              <div class="satchel-title">🎒 ADVENTURER SATCHEL</div>
+              <div class="satchel-title">${folioIcon('pack')} Adventurer satchel</div>
               <div class="satchel-tier">Spellblade Tier ${weaponTier} (+${(weaponTier - 1) * 10}% Dmg) · Flasks ${player ? player.flasksRemaining : maxFlasks}/${maxFlasks}</div>
             </div>
             <div class="satchel-grid">
               <div class="satchel-item" title="Mithril Ore Vein">
-                <span class="item-icon">⛏️</span>
+                <span class="item-icon">${folioIcon('ore')}</span>
                 <div class="item-info">
                   <span class="item-name">Mithril Ore</span>
                   <span class="item-count">${mithrilCount}</span>
                 </div>
               </div>
               <div class="satchel-item" title="Moonbell Flora">
-                <span class="item-icon">🌸</span>
+                <span class="item-icon">${folioIcon('flower')}</span>
                 <div class="item-info">
                   <span class="item-name">Moonbell Flora</span>
                   <span class="item-count">${moonbellCount}</span>
                 </div>
               </div>
               <div class="satchel-item" title="Phase Wolf Essence">
-                <span class="item-icon">🐺</span>
+                <span class="item-icon">${folioIcon('essence')}</span>
                 <div class="item-info">
                   <span class="item-name">Phase Essence</span>
                   <span class="item-count">${essenceCount}</span>
                 </div>
               </div>
               <div class="satchel-item" title="Skeletal Ancient Bone">
-                <span class="item-icon">💀</span>
+                <span class="item-icon">${folioIcon('bone')}</span>
                 <div class="item-info">
                   <span class="item-name">Ancient Bone</span>
                   <span class="item-count">${boneCount}</span>
                 </div>
               </div>
               <div class="satchel-item" title="Drake Wyrmling Scale">
-                <span class="item-icon">🐉</span>
+                <span class="item-icon">${folioIcon('scale')}</span>
                 <div class="item-info">
                   <span class="item-name">Drake Scale</span>
                   <span class="item-count">${scaleCount}</span>
@@ -1318,19 +1319,19 @@ export class GameUI {
           <!-- Sanctuary Action Buttons -->
           <div class="pause-actions-grid">
             <button id="opt-resume" class="adv-btn primary pause-btn">
-              <span class="btn-icon">▶</span> Resume Adventure <span class="kbd-hint">Esc</span>
+              <span class="btn-icon">${folioIcon('arrow')}</span> Resume Adventure <span class="kbd-hint">Esc</span>
             </button>
             <button id="opt-fullscreen" class="adv-btn pause-btn">
-              <span class="btn-icon">⛶</span> Toggle Fullscreen Mode
+              <span class="btn-icon">${folioIcon('expand')}</span> Toggle Fullscreen Mode
             </button>
             <button id="opt-save" class="adv-btn pause-btn">
-              <span class="btn-icon">💾</span> Save Progress
+              <span class="btn-icon">${folioIcon('save')}</span> Save Progress
             </button>
             <button id="opt-town" class="adv-btn pause-btn">
-              <span class="btn-icon">🏛️</span> Return to Solstice Haven
+              <span class="btn-icon">${folioIcon('town')}</span> Return to Solstice Haven
             </button>
             <button id="opt-quit-title" class="adv-btn danger pause-btn">
-              <span class="btn-icon">⏏</span> Quit to Title Screen
+              <span class="btn-icon">${folioIcon('exit')}</span> Quit to Title Screen
             </button>
           </div>
 
@@ -1408,15 +1409,15 @@ export class GameUI {
         <!-- Tab: Controls Guide (PC & Mobile) -->
         <div id="tab-body-controls" class="tab-body ${activeTab === 'controls' ? '' : 'hidden'}">
           <div class="controls-guide-hero">
-            <div class="guide-hero-title">✦ ASTRAL CONTROLS & NAVIGATION REPERTOIRE ✦</div>
-            <p class="guide-hero-sub">Ergonomic key & touch bindings for PC Desktop and Mobile Devices</p>
+            <div class="guide-hero-title">Controls guide</div>
+
           </div>
 
           <div class="controls-guide-grid">
             <!-- Desktop Column -->
             <div class="controls-column desktop-column">
               <div class="controls-col-header">
-                <span class="col-icon">🖥️</span>
+                <span class="col-icon">${folioIcon('screen')}</span>
                 <span class="col-title">DESKTOP KEYBOARD & MOUSE</span>
               </div>
               <div class="controls-entries">
@@ -1474,56 +1475,56 @@ export class GameUI {
             <!-- Mobile Column -->
             <div class="controls-column mobile-column">
               <div class="controls-col-header">
-                <span class="col-icon">📱</span>
+                <span class="col-icon">${folioIcon('phone')}</span>
                 <span class="col-title">MOBILE TOUCH ERGONOMICS</span>
               </div>
               <div class="controls-entries">
                 <div class="control-entry">
-                  <div class="key-badges"><span class="touch-badge">🕹️ Compass Stick</span></div>
+                  <div class="key-badges"><span class="touch-badge">${folioIcon('compass')} Compass Stick</span></div>
                   <span class="entry-desc">Left thumb: 360° analog walk & run</span>
                 </div>
                 <div class="control-entry">
-                  <div class="key-badges"><span class="touch-badge strike">⚔️ STRIKE</span></div>
+                  <div class="key-badges"><span class="touch-badge strike">${folioIcon('blade')} STRIKE</span></div>
                   <span class="entry-desc">Right thumb anchor: primary attack combo</span>
                 </div>
                 <div class="control-entry">
-                  <div class="key-badges"><span class="touch-badge cast">⚡ CAST</span></div>
+                  <div class="key-badges"><span class="touch-badge cast">${folioIcon('cast')} CAST</span></div>
                   <span class="entry-desc">Radial sweep: resonant derivative burst</span>
                 </div>
                 <div class="control-entry">
-                  <div class="key-badges"><span class="touch-badge">💨 DASH</span></div>
+                  <div class="key-badges"><span class="touch-badge">${folioIcon('dash')} DASH</span></div>
                   <span class="entry-desc">Radial sweep: quick mobility evade</span>
                 </div>
                 <div class="control-entry">
-                  <div class="key-badges"><span class="touch-badge">▲ JUMP</span></div>
+                  <div class="key-badges"><span class="touch-badge">${folioIcon('jump')} JUMP</span></div>
                   <span class="entry-desc">Radial sweep: leap over obstacles</span>
                 </div>
                 <div class="control-entry">
-                  <div class="key-badges"><span class="touch-badge">🎯 LOCK</span></div>
+                  <div class="key-badges"><span class="touch-badge">${folioIcon('target')} LOCK</span></div>
                   <span class="entry-desc">Camera focus lock onto target</span>
                 </div>
                 <div class="control-entry">
-                  <div class="key-badges"><span class="touch-badge">🏛️ TOWN</span></div>
+                  <div class="key-badges"><span class="touch-badge">${folioIcon('town')} TOWN</span></div>
                   <span class="entry-desc">Bottom bar: quick warp to Solstice Haven</span>
                 </div>
                 <div class="control-entry">
-                  <div class="key-badges"><span class="touch-badge">🧪 HEAL</span></div>
+                  <div class="key-badges"><span class="touch-badge">${folioIcon('flask')} HEAL</span></div>
                   <span class="entry-desc">Bottom bar: drink Crimson Flask (Charges)</span>
                 </div>
                 <div class="control-entry">
-                  <div class="key-badges"><span class="touch-badge">💬 CONTEXT</span></div>
+                  <div class="key-badges"><span class="touch-badge">${folioIcon('speech')} CONTEXT</span></div>
                   <span class="entry-desc">Contextual prompt: Talk, gather, read, rest, or inspect a boss relic</span>
                 </div>
                 <div class="control-entry">
-                  <div class="key-badges"><span class="touch-badge">⚙️ SIGILS</span></div>
+                  <div class="key-badges"><span class="touch-badge">${folioIcon('star')} SIGILS</span></div>
                   <span class="entry-desc">Open Sigils · Equip the match under the boss health bar</span>
                 </div>
                 <div class="control-entry">
-                  <div class="key-badges"><span class="touch-badge">🗺️ Radar</span></div>
+                  <div class="key-badges"><span class="touch-badge">${folioIcon('compass')} Radar</span></div>
                   <span class="entry-desc">Top-left: tap minimap for Realm Atlas</span>
                 </div>
                 <div class="control-entry">
-                  <div class="key-badges"><span class="touch-badge">⛶ Fullscreen</span></div>
+                  <div class="key-badges"><span class="touch-badge">${folioIcon('expand')} Fullscreen</span></div>
                   <span class="entry-desc">Top-right: hide mobile address bar</span>
                 </div>
               </div>
@@ -1532,7 +1533,7 @@ export class GameUI {
 
           <div class="controls-guide-footer">
             <button id="guide-opt-fullscreen" class="adv-btn primary">
-              <span class="btn-icon">⛶</span> Toggle Fullscreen Mode (Hide Browser Search Bar)
+              <span class="btn-icon">${folioIcon('expand')}</span> Toggle Fullscreen Mode (Hide Browser Search Bar)
             </button>
           </div>
         </div>
@@ -1758,6 +1759,7 @@ export class GameUI {
     this.onRelicClose = onClose;
     this.relicModal.innerHTML = `
       <div class="adventure-modal relic-lesson" role="dialog" aria-modal="true" aria-labelledby="relic-title">
+        <div class="folio-heading-emblem">${folioIcon(LANDMARK_ICONS[id])}</div>
         <h2 id="relic-title">${BOSS_RELIC_NAMES[id]}</h2>
         <p class="relic-example-label">${evidence ? 'From your victory' : 'Practice example'}</p>
         <ol class="relic-steps">
@@ -1802,6 +1804,7 @@ export class GameUI {
     this.workedModal.innerHTML = `
       <div class="adventure-modal astrolabe-grimoire" role="dialog" aria-modal="true" aria-labelledby="worked-title">
         <header class="grimoire-header">
+          <div class="folio-heading-emblem">${folioIcon('book')}</div>
           <h2 id="worked-title">Derivative Solution</h2>
           ${practice ? '' : `
             <div class="solution-views" role="group" aria-label="Lesson view">
@@ -2117,26 +2120,20 @@ export class GameUI {
     this.interactLabel.textContent = label;
     this.interactPrompt.classList.remove('hidden');
 
-    const mIcon = this.mTalkBtn?.querySelector('.m-util-icon');
-    const mLabel = this.mTalkBtn?.querySelector('.m-util-label');
-    this.mTalkBtn.setAttribute('aria-label', label);
-    if (label.startsWith('Inspect')) {
-      if (mIcon) mIcon.textContent = '◇';
-      if (mLabel) mLabel.textContent = 'INSPECT';
-    } else if (label.startsWith('Harvest')) {
-      if (mIcon) mIcon.textContent = label.includes('Ore') ? '⛏️' : '🌸';
-      if (mLabel) mLabel.textContent = 'GATHER';
-    } else if (label.startsWith('Read')) {
-      if (mIcon) mIcon.textContent = '📜';
-      if (mLabel) mLabel.textContent = 'READ';
-    } else if (label.startsWith('Rest')) {
-      const restoring = label.startsWith('Restore');
-      if (mIcon) mIcon.textContent = restoring ? '✧' : '⛲';
-      if (mLabel) mLabel.textContent = restoring ? 'RESTORE' : 'REST';
-    } else {
-      if (mIcon) mIcon.textContent = '💬';
-      if (mLabel) mLabel.textContent = 'TALK';
+    const mIcon = this.mTalkBtn.querySelector('.m-util-icon');
+    const mLabel = this.mTalkBtn.querySelector('.m-util-label');
+    const [icon, action] = label.startsWith('Inspect') ? ['star', 'INSPECT'] as const
+      : label.startsWith('Harvest') ? [label.includes('Ore') ? 'ore' : 'flower', 'GATHER'] as const
+      : label.startsWith('Read') ? ['book', 'READ'] as const
+      : label.startsWith('Restore') ? ['cast', 'RESTORE'] as const
+      : label.startsWith('Rest') ? ['rest', 'REST'] as const
+      : ['speech', 'TALK'] as const;
+    if (mIcon && mIcon.getAttribute('data-icon') !== icon) {
+      mIcon.setAttribute('data-icon', icon);
+      mIcon.innerHTML = folioIcon(icon);
     }
+    if (mLabel && mLabel.textContent !== action) mLabel.textContent = action;
+    this.mTalkBtn.setAttribute('aria-label', label);
 
     this.mTalkBtn.classList.remove('hidden');
   }
@@ -2156,14 +2153,8 @@ export class GameUI {
     progression: ProgressionState,
     onSelect: (choice: DialogueChoice) => void,
   ): void {
-    const roleIcons: Record<string, string> = {
-      aurelius: '🧙‍♂️',
-      blacksmith: '⚒️',
-      herbalist: '🌿',
-      scout: '🏹',
-    };
-    this.dialoguePortrait.textContent = roleIcons[node.speakerRole] ?? '✧';
-    this.dialoguePortrait.dataset.role = node.speakerRole;
+    this.dialoguePortrait.innerHTML = folioPortrait(node.speakerRole);
+    this.dialoguePortrait.setAttribute('data-role', node.speakerRole);
     this.dialogueSpeakerName.textContent = node.speakerName;
     this.dialogueSpeakerTitle.textContent = node.speakerTitle;
     this.dialogueLvl.textContent = `Astral Lvl ${progression.level}`;
@@ -2184,7 +2175,7 @@ export class GameUI {
     choices.forEach((choice) => {
       const btn = document.createElement('button');
       btn.className = 'dialogue-choice-btn';
-      btn.innerHTML = `<span>${choice.text}</span><span style="opacity:0.6;font-size:11px;">▸</span>`;
+      btn.innerHTML = `<span>${choice.text}</span>${folioIcon('arrow')}`;
       btn.addEventListener('click', () => {
         onSelect(choice);
       });
@@ -2230,23 +2221,23 @@ export class GameUI {
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
     ctx.clip();
 
-    // Background lush valley terrain
+    // Match the atlas's printed terrain and ink colors at the smaller scale.
     const bgGrad = ctx.createRadialGradient(cx, cy, 8, cx, cy, r);
-    bgGrad.addColorStop(0, '#1c3e2b');
-    bgGrad.addColorStop(0.7, '#0e2619');
-    bgGrad.addColorStop(1, '#05160d');
+    bgGrad.addColorStop(0, '#f3e4bc');
+    bgGrad.addColorStop(0.7, '#d9dcb3');
+    bgGrad.addColorStop(1, '#b2c49b');
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, w, h);
 
     // Outer valley ring guideline
-    ctx.strokeStyle = 'rgba(52, 211, 153, 0.2)';
+    ctx.strokeStyle = '#749386';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.arc(cx, cy, r * 0.88, 0, Math.PI * 2);
     ctx.stroke();
 
     // Sunlit brook and gate roads
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+    ctx.strokeStyle = '#57918f';
     ctx.lineWidth = 3;
     ctx.beginPath();
     for (let x = -26; x <= 26; x += 4) {
@@ -2257,13 +2248,13 @@ export class GameUI {
     ctx.stroke();
 
     // Solstice Haven town wall
-    ctx.strokeStyle = 'rgba(251, 191, 36, 0.7)';
+    ctx.strokeStyle = '#9a663d';
     ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.arc(cx, cy, (worldToMapNormalized(0, TOWN_GATES.south.z).v - 0.5) * h, 0, Math.PI * 2);
     ctx.stroke();
 
-    ctx.strokeStyle = 'rgba(230, 184, 92, 0.7)';
+    ctx.strokeStyle = '#a88558';
     ctx.lineWidth = 1.4;
     for (const road of VALLEY_ROADS) {
       ctx.beginPath();
@@ -2277,7 +2268,7 @@ export class GameUI {
 
     for (const lm of BIOME_LANDMARKS) {
       const { u, v } = worldToMapNormalized(lm.x, lm.z);
-      ctx.fillStyle = lm.accentHex;
+      ctx.fillStyle = '#285e5c';
       ctx.beginPath();
       ctx.arc(u * w, v * h, lm.id === 'hub' ? 3 : 3.5, 0, Math.PI * 2);
       ctx.fill();
@@ -2291,7 +2282,7 @@ export class GameUI {
     // Player heading cone
     const coneLen = 14;
     const angle = -playerYaw - Math.PI / 2;
-    ctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
+    ctx.fillStyle = '#35598a70';
     ctx.beginPath();
     ctx.moveTo(px, py);
     ctx.arc(px, py, coneLen, angle - 0.45, angle + 0.45);
@@ -2299,8 +2290,8 @@ export class GameUI {
     ctx.fill();
 
     // Player beacon core dot
-    ctx.fillStyle = '#ffffff';
-    ctx.strokeStyle = '#0284c7';
+    ctx.fillStyle = '#fff2ca';
+    ctx.strokeStyle = '#234975';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(px, py, 3.5, 0, Math.PI * 2);

@@ -6,7 +6,7 @@ import {
   createPhaseWolfModel,
   createSkeletalSentinelModel,
   type MinionModelBundle,
-} from '../engine/ProceduralModels';
+} from '../engine/ValleyObjects';
 
 export type MinionType = 'wolf' | 'skeleton' | 'drake';
 export type MinionState = 'IDLE_PATROL' | 'CHASE' | 'ATTACK_WINDUP' | 'STAGGERED' | 'DEFEATED';

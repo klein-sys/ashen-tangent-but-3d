@@ -125,12 +125,15 @@ export function createSlashArcMaterial(colorHex: number): THREE.ShaderMaterial {
       varying vec2 vUv;
 
       void main() {
-        float trail = smoothstep(0.0, 0.65, vUv.x) * (1.0 - smoothstep(0.72, 1.0, vUv.x));
-        float edge = sin(vUv.y * 3.14159);
-        float fade = 1.0 - smoothstep(0.28, 1.0, uProgress);
-        float core = pow(edge, 1.35) * trail * fade;
-        vec3 col = mix(uColor * 1.15, vec3(1.0, 0.99, 0.92), smoothstep(0.45, 0.95, core));
-        gl_FragColor = vec4(col, clamp(core * 1.35, 0.0, 0.96));
+        vec2 centered = vUv - .5;
+        float angle = atan(centered.y, centered.x) / 3.14159 + .5;
+        float taper = smoothstep(.04,.30,angle) * (1.0-smoothstep(.77,1.05,angle));
+        float radial = length(centered);
+        float blade = smoothstep(.48-.26*taper,.47,radial) * (1.0-smoothstep(.476,.506,radial));
+        float edge = smoothstep(.448,.477,radial);
+        float fade = 1.0 - smoothstep(.20,1.0,uProgress);
+        vec3 col = mix(uColor,vec3(1.0,.92,.72),edge*.86);
+        gl_FragColor = vec4(col,blade*taper*fade);
       }
     `,
   });

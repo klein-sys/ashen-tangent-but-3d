@@ -193,35 +193,41 @@ describe('Stylized 3D Procedural Models & Solstice Haven Living Town', () => {
       let triangles = 0;
       let drawCalls = 0;
       rig.root.traverse((child) => {
-        if (!(child instanceof THREE.Mesh) || child === rig.wardMesh) return;
+        if (!(child instanceof THREE.Mesh)) return;
         const geo = child.geometry as THREE.BufferGeometry;
         triangles += (geo.index ? geo.index.count : geo.attributes.position.count) / 3;
         drawCalls++;
       });
-      expect(triangles).toBeLessThan(24000);
-      expect(drawCalls).toBeLessThanOrEqual(70);
+      expect(triangles).toBeLessThan(3500);
+      expect(drawCalls).toBeLessThan(25);
+    });
+
+    it.each(BOSS_IDS)('%s rests on the encounter origin in its neutral pose', (id) => {
+      const { bodyGroup } = createBossModel(id);
+      const base = new THREE.Box3().setFromObject(bodyGroup, true).min.y;
+      expect(base).toBeCloseTo(0, 2);
     });
 
     it('opens the dragon jaw and raises the casters\' arms during the telegraph wind-up', () => {
       const dragon = createBossModel('dragon');
-      const witch = createBossModel('witch');
-      const sample = (rig: ReturnType<typeof createBossModel>, phase: (typeof PHASES)[number]) => {
+      const pose = (rig: ReturnType<typeof createBossModel>, phase: (typeof PHASES)[number]) => {
         for (let i = 0; i < 60; i++) rig.animate(1 / 30, { time: i / 30, phase, theta: 0, slope: 1 });
         rig.root.updateMatrixWorld(true);
-        const box = new THREE.Box3().setFromObject(rig.bodyGroup);
-        return box.max.y;
       };
-      const witchIdleTop = sample(witch, 'IDLE_GUARD');
-      const witchTelegraphTop = sample(witch, 'TELEGRAPH');
-      expect(witchTelegraphTop).toBeGreaterThan(witchIdleTop);
+      for (const id of ['witch', 'lich'] as const) {
+        const caster = createBossModel(id);
+        const hand = caster.root.getObjectByName(`${id}_casting_hand`)!;
+        pose(caster, 'IDLE_GUARD');
+        const idleHeight = hand.getWorldPosition(new THREE.Vector3()).y;
+        pose(caster, 'TELEGRAPH');
+        expect(hand.getWorldPosition(new THREE.Vector3()).y).toBeGreaterThan(idleHeight + 0.5);
+      }
 
-      const jawAngle = (phase: (typeof PHASES)[number]) => {
-        for (let i = 0; i < 60; i++) dragon.animate(1 / 30, { time: i / 30, phase, theta: 0, slope: 1 });
-        const head = dragon.neckSegments![2].children.find((c) => c.children.length > 0 && c.type === 'Group' && c.position.z > 0.5)!;
-        const jaw = head.children.filter((c) => c.type === 'Group').find((c) => c.position.y < -0.1)!;
-        return jaw.rotation.x;
-      };
-      expect(jawAngle('TELEGRAPH')).toBeGreaterThan(jawAngle('IDLE_GUARD') + 0.3);
+      const jaw = dragon.root.getObjectByName('dragon_jaw')!;
+      pose(dragon, 'IDLE_GUARD');
+      const idleAngle = jaw.rotation.x;
+      pose(dragon, 'TELEGRAPH');
+      expect(jaw.rotation.x).toBeGreaterThan(idleAngle + 0.3);
     });
   });
 

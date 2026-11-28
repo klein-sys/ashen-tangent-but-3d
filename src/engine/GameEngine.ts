@@ -1,4 +1,3 @@
-import { dressSpellblade, dressStorybookRegion, dressStorybookVillage, loadStorybookModels, paintGuardian, type StorybookPlayer } from './StorybookArt';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
@@ -7,7 +6,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { ProceduralAudio } from '../audio/ProceduralAudio';
 import { OpeningCinematic } from '../ui/OpeningCinematic';
 import openingFilm from '../ui/the-ward-goes-dark.mp4?url';
-import { VfxSystem } from './VfxSystem';
+import { createRunicRim, VfxSystem } from './VfxSystem';
 import {
   applyDamageToBoss,
   createBossRuntime,
@@ -72,24 +71,12 @@ import {
   saveSettings,
   type GameSettings,
 } from './GraphicsSettings';
-import {
-  createArenaEnvironment,
-  createBossModel,
-  createBossRelicModel,
-  createFloraNodeModel,
-  createOreNodeModel,
-  createPlayerModel,
-  createSolsticeHavenVillage,
-  createTangentArcVisual,
-  createTrailheadSignpost,
-  type ArenaBundle,
-  type BossRig,
-  type HarvestableNodeModelBundle,
-  type InteractiveNpcEntity,
-  type PlayerRig,
-  type SolsticeHavenBundle,
-  type TangentArcVisual,
-} from './ProceduralModels';
+import { type StorybookAssets } from './StorybookArt';
+import { createStorybookArena, createStorybookHaven, type StorybookArena, type StorybookHaven } from './StorybookWorld';
+import { createStorybookPlayer, createStorybookTangent } from './StorybookCast';
+import { createBossModel, type BossRig } from './BossModels';
+import { createBossRelicModel, createFloraNodeModel, createOreNodeModel, createTrailheadSignpost, type HarvestableNodeModelBundle } from './ValleyObjects';
+import type { InteractiveNpcEntity, TangentArcVisual } from './ProceduralModels';
 import {
   addInventoryItem,
   computeEffectiveStats,
@@ -147,10 +134,10 @@ export class GameEngine {
   private readonly camera: THREE.PerspectiveCamera;
   private readonly aimRaycaster = new THREE.Raycaster();
   private readonly timer = new THREE.Timer();
-  private readonly arena: ArenaBundle;
-  private readonly village: SolsticeHavenBundle;
+  private readonly arena: StorybookArena;
+  private readonly village: StorybookHaven;
   private readonly vfx: VfxSystem;
-  private readonly playerRig: PlayerRig;
+  private readonly playerRig: ReturnType<typeof createStorybookPlayer>;
   private readonly tangentArc: TangentArcVisual;
   private readonly keyLight: THREE.DirectionalLight;
   private readonly rimLight: THREE.DirectionalLight;
@@ -214,7 +201,6 @@ export class GameEngine {
   private hitStopRemaining = 0;
   private timeScale = 1;
   private totalTime = 0;
-  private walkCyclePhase = 0;
   private bladeSwingTimer = 0;
   private bloomEnabled = true;
 
@@ -225,16 +211,14 @@ export class GameEngine {
   private uiUpdateCooldown = 0;
 
   // Boss Encounter Cinematic Cutscenes
-  private storybookPlayer?: StorybookPlayer;
   private storybookWeaponPose: 'attack-melee-right' | 'holding-right-shoot' = 'attack-melee-right';
-  private updateStorybookTown?: (dt: number) => void;
   private isCutscenePlaying = false;
   private cutsceneTime = 0;
   private readonly cutsceneDuration = 3.8;
   private cutsceneBossId: BossId | null = null;
   private readonly seenBossCutscenes = new Set<BossId>();
 
-  constructor(canvas: HTMLCanvasElement, uiRoot: HTMLElement) {
+  constructor(canvas: HTMLCanvasElement, uiRoot: HTMLElement, art: StorybookAssets) {
     this.settings = loadSettings();
     this.opening = new OpeningCinematic(uiRoot, openingFilm);
 
@@ -247,7 +231,7 @@ export class GameEngine {
     this.scene = new THREE.Scene();
     // Radiant daylight azure sky & soft horizon haze
     this.scene.background = new THREE.Color(0xb9dfed);
-    this.scene.fog = new THREE.FogExp2(0xe2e7d3, 0.0082);
+    this.scene.fog = new THREE.FogExp2(0xdce6dc, 0.0065);
 
     this.camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 260);
     this.camera.add(new THREE.Object3D());
@@ -265,7 +249,7 @@ export class GameEngine {
     this.composer.addPass(new OutputPass());
 
     // Three.js r187 Daylight Sun & Sky Lighting Rig
-    const hemi = new THREE.HemisphereLight(0xffefda, 0x819275, 1.55);
+    const hemi = new THREE.HemisphereLight(0xfff5e6, 0x8d987b, 1.65);
     this.scene.add(hemi);
 
     this.keyLight = new THREE.DirectionalLight(0xffd9a5, 2.65);
@@ -288,10 +272,11 @@ export class GameEngine {
     this.bossLight.position.set(0, 8, -50);
     this.scene.add(this.bossLight);
 
-    this.arena = createArenaEnvironment();
+    this.arena = createStorybookArena(art);
     this.scene.add(this.arena.group);
 
-    this.village = createSolsticeHavenVillage();
+    this.village = createStorybookHaven(art);
+    this.village.obstacles.push(...this.arena.obstacles);
     this.scene.add(this.village.group);
 
     this.progression = loadProgression();
@@ -313,14 +298,14 @@ export class GameEngine {
 
     // Initial player placement in Adventurer's Plaza
     this.playerPos.y = getTerrainHeight(this.playerPos.x, this.playerPos.z);
-    this.playerRig = createPlayerModel();
+    this.playerRig = createStorybookPlayer(art);
     this.playerRig.root.position.copy(this.playerPos);
     this.playerRig.setSigilAccent(SIGIL_BY_ID[this.player.selectedSigil].accentHex);
     this.scene.add(this.playerRig.root);
     this.scene.add(this.camera);
     this.camera.add(this.playerRig.firstPersonBlade);
 
-    this.tangentArc = createTangentArcVisual();
+    this.tangentArc = createStorybookTangent();
     this.tangentArc.group.visible = false;
     this.scene.add(this.tangentArc.group);
 
@@ -624,14 +609,6 @@ export class GameEngine {
     this.syncControlVisibility();
     this.handleResize();
     window.addEventListener('resize', () => this.handleResize());
-
-    const storybook = loadStorybookModels();
-    void dressStorybookVillage(this.village, storybook).then((update) => { this.updateStorybookTown = update; });
-    void dressSpellblade(this.playerRig, storybook).then((appearance) => { this.storybookPlayer = appearance; }).catch(() => {});
-    for (const id of BOSS_ORDER) {
-      paintGuardian(this.bossRigs[id], id);
-      void dressStorybookRegion(this.arena.group, storybook, id, this.village.obstacles).catch(() => {});
-    }
 
     this.timer.connect(document);
     Object.assign(window, {
@@ -1000,7 +977,7 @@ export class GameEngine {
         const orbitSpeed = 0.08;
         const camX = Math.cos(this.totalTime * orbitSpeed) * orbitRadius;
         const camZ = Math.sin(this.totalTime * orbitSpeed) * orbitRadius;
-        const camY = getTerrainHeight(camX, camZ) + 13.2;
+        const camY = getTerrainHeight(camX, camZ) + 15.5;
         this.camera.position.set(camX, camY, camZ);
         this.camera.lookAt(0, 3, 0);
       } else {
@@ -1277,30 +1254,6 @@ export class GameEngine {
       this.isGrounded = false;
     }
 
-    // Articulated walk / run / idle / cape animation
-    const animRate = isSprinting ? 15.5 : 11.5;
-    if (isMoving) {
-      this.walkCyclePhase += dt * animRate;
-      const stride = Math.sin(this.walkCyclePhase);
-      this.playerRig.legLeft.rotation.x = stride * (isSprinting ? 0.78 : 0.62);
-      this.playerRig.legRight.rotation.x = -stride * (isSprinting ? 0.78 : 0.62);
-      this.playerRig.armLeft.rotation.x = -stride * 0.45;
-      if (this.bladeSwingTimer <= 0) {
-        this.playerRig.armRight.rotation.x = stride * 0.35;
-      }
-      this.playerRig.bodyMeshGroup.position.y = Math.abs(Math.cos(this.walkCyclePhase)) * 0.06;
-      this.playerRig.cloakPivot.rotation.x = (isSprinting ? 0.45 : 0.25) + Math.abs(stride) * 0.15;
-    } else if (this.player.dodgeTimer <= 0) {
-      this.playerRig.legLeft.rotation.x *= 0.82;
-      this.playerRig.legRight.rotation.x *= 0.82;
-      this.playerRig.armLeft.rotation.x *= 0.82;
-      if (this.bladeSwingTimer <= 0) {
-        this.playerRig.armRight.rotation.x = Math.sin(this.totalTime * 2.2) * 0.04;
-      }
-      this.playerRig.bodyMeshGroup.position.y = Math.sin(this.totalTime * 2.2) * 0.02;
-      this.playerRig.cloakPivot.rotation.x = 0.06 + Math.sin(this.totalTime * 2.8) * 0.05;
-    }
-
     // Keep player inside expansive playable valley boundary
     const pr = Math.hypot(this.playerPos.x, this.playerPos.z);
     if (pr > WORLD_PLAYABLE_RADIUS - 1.5) {
@@ -1323,7 +1276,6 @@ export class GameEngine {
 
     // Update Solstice Haven Village animations
     this.village.update(dt);
-    this.updateStorybookTown?.(dt);
 
     // Update Gathering Nodes & Wild Minions
     for (const gn of this.gatheringNodes) {
@@ -1411,7 +1363,6 @@ export class GameEngine {
     if (this.bladeSwingTimer > 0) {
       this.bladeSwingTimer = Math.max(0, this.bladeSwingTimer - dt);
       const swing = Math.sin((this.bladeSwingTimer / 0.25) * Math.PI);
-      this.playerRig.armRight.rotation.x = -swing * 1.15;
       this.playerRig.bladePivot.rotation.x = -swing * 1.25;
       this.playerRig.firstPersonBlade.rotation.x = -swing * 0.78;
       this.playerRig.firstPersonBlade.rotation.z = swing * 0.25;
@@ -1424,16 +1375,12 @@ export class GameEngine {
     this.playerRig.root.position.copy(this.playerPos);
     this.playerRig.root.rotation.y =
       this.cameraCtrl.pov === 'first' ? this.cameraCtrl.yaw + Math.PI : this.playerYaw;
-    this.storybookPlayer?.update(dt,
+    this.playerRig.update(dt,
       this.bladeSwingTimer > 0 ? this.storybookWeaponPose
         : !this.isGrounded ? (this.playerVelocityY > 0 ? 'jump' : 'fall')
           : this.player.dodgeTimer > 0 ? 'sprint'
             : isMoving ? (isSprinting ? 'sprint' : 'walk') : 'idle',
     );
-    this.playerRig.astrolabeRing.rotation.z += dt * 1.15;
-    this.playerRig.outerHaloRing.rotation.z -= dt * 0.72;
-    this.playerRig.fpAstrolabeRing.rotation.z += dt * 1.5;
-    this.playerRig.fpAstrolabeRing.rotation.y += dt * 0.8;
 
     // Open-world boss territory encounter detection
     this.stepProximityBossEncounters();
@@ -1677,7 +1624,7 @@ export class GameEngine {
     const color = new THREE.Color(sigilMeta.accentHex).getHex();
 
     const mesh = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.35, 0),
+      new THREE.IcosahedronGeometry(0.31, 0).scale(1.05, 1.32, 0.74),
       new THREE.MeshBasicMaterial({ color }),
     );
     mesh.position.set(this.playerPos.x, this.playerPos.y + 1.5, this.playerPos.z);
@@ -1987,7 +1934,7 @@ export class GameEngine {
 
   private spawnShockwave(x: number, z: number, maxRadius: number, damage: number, color: number): void {
     const ring = new THREE.Mesh(
-      new THREE.RingGeometry(0.65, 1.0, 36),
+      createRunicRim(1),
       new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: 0.85 }),
     );
     ring.rotation.x = -Math.PI / 2;
@@ -2081,40 +2028,10 @@ export class GameEngine {
   }
 
   private stepEnvironmentVisuals(): void {
-    this.arena.skyMat.uniforms.uTime.value = this.totalTime;
-    this.arena.waterMat.uniforms.uTime.value = this.totalTime;
-
     const boss = this.getActiveBoss();
-    if (boss?.id === 'witch' && boss.phase !== 'IDLE_GUARD' && boss.phase !== 'DEFEATED' &&
-        (boss.activeFunction === 'sin' || boss.activeFunction === 'cos')) {
-      this.arena.glade.updateWave(boss.activeFunction, boss.theta);
-    } else {
-      this.arena.glade.updateWave();
-    }
-
-    // Hover and rotate floating waypoints
-    this.arena.waypoints.forEach((wp, idx) => {
-      wp.mesh.rotation.y += 0.015;
-      wp.mesh.position.y = 2.05 + Math.sin(this.totalTime * 2.2 + idx * 1.5) * 0.14;
-    });
-
-    // Sway wind chimes & rings
-    this.arena.windChimes.forEach((c, idx) => {
-      c.rotation.z = Math.sin(this.totalTime * 2.4 + idx) * 0.08;
-    });
-
-    // Sunlit pollen / blossom motes
-    const posAttr = this.arena.emberPoints.geometry.getAttribute('position') as THREE.BufferAttribute;
-    const base = this.arena.emberBasePositions;
-    for (let i = 0; i < posAttr.count; i++) {
-      const bx = base[i * 3];
-      const by = base[i * 3 + 1];
-      const bz = base[i * 3 + 2];
-      const ground = getTerrainHeight(bx, bz);
-      const y = ground + 0.4 + ((by + this.totalTime * 0.35) % 6.0);
-      posAttr.setXYZ(i, bx + Math.sin(this.totalTime * 0.8 + i) * 0.35, y, bz + Math.cos(this.totalTime * 0.6 + i) * 0.35);
-    }
-    posAttr.needsUpdate = true;
+    const activeWave = boss?.id === 'witch' && boss.phase !== 'IDLE_GUARD' && boss.phase !== 'DEFEATED'
+      && (boss.activeFunction === 'sin' || boss.activeFunction === 'cos') ? boss.activeFunction : undefined;
+    this.arena.update(this.totalTime, activeWave, boss?.theta);
   }
 
   private getTelemetry(): TelemetrySnapshot {

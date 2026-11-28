@@ -8,6 +8,7 @@ import {
 } from '../world/SunlitValley';
 import type { ProgressionState } from '../rpg/progressionSystem';
 import { BOSS_RELIC_NAMES } from '../rpg/bossRelics';
+import { folioIcon, LANDMARK_ICONS } from './FolioArt';
 
 export interface MapPoint {
   x: number;
@@ -52,8 +53,20 @@ const brookPoints = toSvgPoints(Array.from({ length: 14 }, (_, i) => {
 }));
 const townRadius = (worldToMapNormalized(0, TOWN_GATES.south.z).v - 0.5) * 1000;
 const roadShapes = VALLEY_ROADS.map((road) =>
-  `<polyline points="${toSvgPoints(road)}" fill="none" stroke="#d97706" stroke-width="4" stroke-dasharray="8 6" stroke-linejoin="round" />`,
+  `<polyline points="${toSvgPoints(road)}" class="atlas-road" />`,
 ).join('');
+
+const ATLAS_VIGNETTES = {
+  hub: '<path fill="#f4d184" d="M-42 24v-38L0-43l42 29v38Zm30 0V0h24v24Z"/><path d="M-48-11 0-47l48 36M-47 25h94M-26-7v17m52-17v17"/>',
+  witch: '<path fill="#96b897" d="M-72 15-48-33l22 48h-46Zm41-12L-3-58 25 3H-31Zm42 13 22-48 23 48H11Z"/><path d="M-48 15v15M-3 3v27m36-14v14"/>',
+  lich: '<path fill="#dac393" d="M-55 20h110v9H-55zm8-33v32h19v-32Zm41-10v42h17v-42Zm34 3v39h17v-39Z"/><path d="m-49-13 6-7 12 3m23-8h19m17 4 8 2 8-4"/>',
+  dragon: '<path fill="#a9bbc1" d="m-70 23 42-66L-8-9l23-50 58 82Z"/><path fill="#fff3d7" d="m-40-24 12-19 14 25-10-4-7 5Zm45-13 10-22 23 32-15-8-10 5Z"/>',
+};
+
+const landmarkIllustrations = BIOME_LANDMARKS.map(({ id, x, z }) => {
+  const { u, v } = worldToMapNormalized(x, z);
+  return `<g transform="translate(${(u * 1000).toFixed(1)} ${(v * 1000 - 54).toFixed(1)})" class="atlas-engraving">${ATLAS_VIGNETTES[id]}</g>`;
+}).join('');
 
 export interface AtlasHandlers {
   onWarp: (landmarkId: 'hub' | 'witch' | 'lich' | 'dragon') => void;
@@ -136,12 +149,11 @@ export class InteractiveAtlas {
 
       return `
         <div class="atlas-pin-wrapper ${isSelected ? 'selected' : ''}"
-             data-landmark-id="${lm.id}"
+             data-landmark-id="${lm.id}" data-waypoint="${lm.id}"
              style="left: ${(u * 100).toFixed(2)}%; top: ${(v * 100).toFixed(2)}%;">
-          <button class="atlas-pin-btn" aria-label="${lm.name}">
-            <div class="atlas-pin-pulse" style="border-color: ${lm.accentHex};"></div>
-            <div class="atlas-pin-icon" style="background: ${lm.accentHex};">
-              ${lm.id === 'hub' ? '🏛️' : lm.id === 'witch' ? '🔮' : lm.id === 'lich' ? '💀' : '🐉'}
+          <button class="atlas-pin-btn" aria-label="${lm.name}" aria-pressed="${isSelected}">
+            <div class="atlas-pin-icon">
+              ${folioIcon(relic && !relic.collected ? 'star' : LANDMARK_ICONS[lm.id])}
             </div>
           </button>
           <div class="atlas-pin-label">
@@ -157,10 +169,10 @@ export class InteractiveAtlas {
     const coordinates = selectedRelic && !selectedRelic.collected ? selectedRelic : selected;
     const selectedInfoHtml = selected && coordinates
       ? `
-        <div class="atlas-detail-card" style="border-color: ${selected.accentHex};">
+        <div class="atlas-detail-card" data-waypoint="${selected.id}">
           <div class="detail-top">
-            <span class="detail-crest">✧ SUNLIT REALM ATLAS ✧</span>
-            <h3 class="detail-name" style="color: ${selected.accentHex};">${selected.name}</h3>
+            <span class="detail-crest">${folioIcon(LANDMARK_ICONS[selected.id])}</span>
+            <h3 class="detail-name">${selected.name}</h3>
             <span class="detail-subtitle">${selected.id === 'hub' ? 'Celestial Astrolabe gazebo · North terrace'
               : selectedRelic ? `${BOSS_RELIC_NAMES[selected.id]} · ${selectedRelic.collected ? 'Recovered' : 'Ready to inspect'}`
               : selected.subtitle}</span>
@@ -171,58 +183,59 @@ export class InteractiveAtlas {
           </div>
           <div class="detail-actions">
             <button id="atlas-warp-btn" class="adv-btn primary atlas-btn">
-              <span class="btn-icon">⚡</span> Fast Travel to ${selected.name}
+              ${folioIcon('arrow')} Fast Travel to ${selected.name}
             </button>
           </div>
         </div>
       `
       : `
         <div class="atlas-detail-card empty">
-          <span class="detail-hint">✦ Tap any realm landmark pin to inspect or fast travel ✦</span>
+          <span class="detail-hint">Choose a landmark to see its details and travel there.</span>
         </div>
       `;
 
     this.root.innerHTML = `
-      <div class="atlas-window adventure-modal">
+      <div class="atlas-window adventure-modal" role="dialog" aria-modal="true" aria-labelledby="atlas-title">
         <div class="atlas-header">
           <div class="atlas-title-group">
-            <span class="atlas-kicker">✦ CARTOGRAPHIC CHRONICLES ✦</span>
-            <h2 class="atlas-heading">SUNLIT VALLEY ATLAS</h2>
+            ${folioIcon('compass')}
+            <h2 id="atlas-title" class="atlas-heading">Sunlit Valley Atlas</h2>
           </div>
-          <button id="atlas-close-btn" class="circle-btn close-atlas-btn" title="Close Map (Esc / M)">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M18 6L6 18M6 6l12 12"/>
-            </svg>
+          <button id="atlas-close-btn" class="circle-btn close-atlas-btn" aria-label="Close Map" title="Close Map (Esc / M)">
+            ${folioIcon('close')}
           </button>
         </div>
 
         <div class="atlas-map-canvas-container">
-          <!-- Background Illustrated Fantasy Map SVG -->
-          <svg class="atlas-svg-backdrop" viewBox="0 0 1000 1000" preserveAspectRatio="none">
+          <svg class="atlas-svg-backdrop" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
             <defs>
-              <radialGradient id="valleyGlow" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stop-color="#4ade80" stop-opacity="0.35"/>
-                <stop offset="60%" stop-color="#166534" stop-opacity="0.15"/>
-                <stop offset="100%" stop-color="#052e16" stop-opacity="0.6"/>
-              </radialGradient>
-              <filter id="mapGlow">
-                <feGaussianBlur stdDeviation="6" result="blur" />
-                <feComposite in="SourceGraphic" in2="blur" operator="over" />
-              </filter>
+              <pattern id="atlas-grid" width="50" height="50" patternUnits="userSpaceOnUse">
+                <path d="M50 0H0V50" fill="none" stroke="#456479" stroke-width="1" opacity=".24"/>
+              </pattern>
+              <pattern id="atlas-hatch" width="12" height="12" patternUnits="userSpaceOnUse">
+                <path d="m0 12 12-12" stroke="#385968" stroke-width="1" opacity=".24"/>
+              </pattern>
             </defs>
 
-            <!-- Outer Mountain Boundary -->
-            <rect width="1000" height="1000" fill="#0b1320" />
-            <circle cx="500" cy="500" r="460" fill="url(#valleyGlow)" stroke="#334155" stroke-width="3" stroke-dasharray="12 6" />
-
-            <!-- Sunlit Brook Channel -->
-            <polyline points="${brookPoints}" fill="none" stroke="#38bdf8" stroke-width="12" stroke-linecap="round" opacity="0.65" />
-            <polyline points="${brookPoints}" fill="none" stroke="#bae6fd" stroke-width="4" stroke-linecap="round" opacity="0.85" />
-
-            <!-- Solstice Haven Castle Wall Perimeter Ring -->
-            <circle cx="500" cy="500" r="${townRadius}" fill="rgba(245, 238, 222, 0.15)" stroke="#fbbf24" stroke-width="3" />
+            <rect width="1000" height="1000" fill="#f3e4bc"/>
+            <rect width="1000" height="1000" fill="url(#atlas-grid)"/>
+            <path fill="#d9dcb3" stroke="#7c9381" stroke-width="3"
+              d="M500 42C676 39 777 105 867 186c63 58 94 153 92 306 4 165-33 273-116 361-84 89-212 108-350 107-151 2-285-28-361-116C64 760 38 648 39 507 35 330 76 206 164 139 253 70 359 44 500 42Z"/>
+            <path fill="url(#atlas-hatch)" stroke="#77928a" stroke-width="2"
+              d="M86 352c55-128 128-161 226-171 73-7 84 59 27 105-70 55-91 129-200 135-45 2-74-21-53-69Zm589-131c38-39 95-36 135 17 29 40 72 98 47 155-23 49-110 31-150-16-47-56-94-97-32-156ZM129 678c44-44 105-19 149 39 45 60 105 55 155 128s-14 81-93 75c-112-10-187-79-216-161-13-32-17-58 5-81Zm562 159c40-72 107-169 171-136 51 26 14 96-58 156-53 44-160 64-113-20Z"/>
+            <rect x="19" y="19" width="962" height="962" rx="14" fill="none" stroke="#a77e4a" stroke-width="3"/>
+            <circle cx="500" cy="500" r="${townRadius}" fill="#e8cca0" stroke="#aa784d" stroke-width="5" stroke-dasharray="15 5"/>
             ${roadShapes}
-            <circle cx="500" cy="500" r="14" fill="#60a5fa" />
+            <polyline points="${brookPoints}" fill="none" stroke="#57918f" stroke-width="9" stroke-linecap="round"/>
+            <polyline points="${brookPoints}" fill="none" stroke="#e4f3da" stroke-width="2" stroke-linecap="round"/>
+            ${landmarkIllustrations}
+            <g class="atlas-compass-rose" transform="translate(110 125)">
+              <circle r="50" fill="#f9ebc3" stroke="#52696c" stroke-width="2"/>
+              <circle r="41" fill="none" stroke="#52696c" stroke-width="1" stroke-dasharray="2 6"/>
+              <path d="M0-40 9-9l31 9-31 9-9 31-9-31-31-9 31-9Z" fill="#395b69" stroke="#385968"/>
+              <path d="M0-40v40l9-9ZM40 0H0l9 9ZM0 40V0l-9 9ZM-40 0H0l-9-9Z" fill="#c5974a"/>
+              <text x="0" y="-58" text-anchor="middle">N</text>
+            </g>
           </svg>
 
           <!-- Interactive Landmark Pins -->

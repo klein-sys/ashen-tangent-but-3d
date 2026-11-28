@@ -1,7 +1,42 @@
 import * as THREE from 'three';
-import { getSoftGlowTexture } from './ProceduralTextures';
 import { createSlashArcMaterial } from './Shaders';
 import { getTerrainHeight } from '../world/SunlitValley';
+
+function createCompassSpark(): THREE.DataTexture {
+  const size = 24;
+  const rgba = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const u = (x + 0.5) / size * 2 - 1;
+      const v = (y + 0.5) / size * 2 - 1;
+      const diamond = Math.abs(u) + Math.abs(v) * 0.74;
+      const facet = 1 - THREE.MathUtils.smoothstep(diamond, 0.68, 0.85);
+      const tone = u + v * .38 > 0 ? 255 : 208;
+      rgba.set([tone, tone, tone, Math.round(255 * facet)], (y * size + x) * 4);
+    }
+  }
+  const texture = new THREE.DataTexture(rgba, size, size);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.magFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+export function createRunicRim(radius: number): THREE.BufferGeometry {
+  const coords: number[] = [];
+  const point = (r: number, a: number) => [Math.cos(a) * r, Math.sin(a) * r, 0];
+  for (let i = 0; i < 24; i++) {
+    const start = i * Math.PI / 12;
+    const end = start + Math.PI / 12 * (i % 3 === 0 ? 0.73 : 0.9);
+    const outerA = point(radius, start), outerB = point(radius, end);
+    const innerA = point(radius * (i % 3 === 0 ? 0.80 : 0.91), start);
+    const innerB = point(radius * 0.91, end);
+    coords.push(...outerA, ...outerB, ...innerA, ...outerB, ...innerB, ...innerA);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(coords, 3));
+  return geometry;
+}
 
 interface ActiveSlashArc {
   mesh: THREE.Mesh;
@@ -42,13 +77,13 @@ export class VfxSystem {
   private readonly telegraphs: ActiveGroundTelegraph[] = [];
   private readonly sparkPool: GlowSpark[] = [];
   private readonly slashGeo: THREE.RingGeometry;
-  private readonly glowTexture: THREE.CanvasTexture;
+  private readonly glowTexture: THREE.DataTexture;
 
   constructor(scene: THREE.Scene, maxSparks = 90) {
     this.scene = scene;
-    this.glowTexture = getSoftGlowTexture();
+    this.glowTexture = createCompassSpark();
     // Bold crescent ribbon arc spanning ~180 degrees
-    this.slashGeo = new THREE.RingGeometry(0.9, 2.55, 28, 1, -Math.PI * 0.5, Math.PI);
+    this.slashGeo = new THREE.RingGeometry(1.03, 2.62, 22, 1, -Math.PI * 0.55, Math.PI * 1.08);
     this.slashGeo.rotateX(-Math.PI / 2);
 
     for (let i = 0; i < maxSparks; i++) {
@@ -176,7 +211,7 @@ export class VfxSystem {
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
-    const outerGeo = new THREE.RingGeometry(radius * 0.92, radius, 36);
+    const outerGeo = createRunicRim(radius);
     const outerRing = new THREE.Mesh(outerGeo, outerMat);
     group.add(outerRing);
 
@@ -189,7 +224,7 @@ export class VfxSystem {
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
-    const innerGeo = new THREE.CircleGeometry(radius * 0.9, 36);
+    const innerGeo = new THREE.CircleGeometry(radius * 0.83, 12);
     const innerDisc = new THREE.Mesh(innerGeo, innerMat);
     innerDisc.scale.set(0.01, 0.01, 1);
     group.add(innerDisc);
