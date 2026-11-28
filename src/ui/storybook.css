@@ -375,6 +375,12 @@
 }
 .guided-sigil { border-color: #b7b889; background: #e7edd2; }
 #guided-formula, #guided-equipped { color: #28564c; }
+.boss-hud.ward-windup { border-color: #ffdb86; }
+.ward-windup .boss-status-label { color: #ffe8ae; font-weight: 800; }
+.ward-windup .guided-sigil { border-color: #d7ac59; background: #ffe6a7; }
+.ward-windup #guided-boss-spell, .ward-windup #guided-formula,
+.ward-windup .active-wave { color: #243951; font-weight: 800; }
+.ward-windup .active-wave { background: #ffe1a0; border-radius: 4px; padding: 1px 5px; }
 
 .dialogue-card {
   bottom: max(26px, env(safe-area-inset-bottom));

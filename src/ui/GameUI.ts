@@ -2103,10 +2103,12 @@ export class GameUI {
       const cfg = BOSS_CONFIGS[boss.id];
 
       this.bossHud.classList.remove('hidden');
+      this.bossHud.classList.toggle('ward-windup', boss.phase === 'TELEGRAPH');
       this.bossNameEl.textContent = `${cfg.name} · ${cfg.title}`;
 
       let statusText = 'Attuned Combat';
-      if (boss.wardActive) statusText = 'Phase Ward Active';
+      if (boss.phase === 'TELEGRAPH') statusText = 'Attack windup';
+      else if (boss.wardActive) statusText = 'Phase Ward Active';
       else if (boss.phase === 'STAGGERED') statusText = 'Staggered (Crest Shatter)';
       else if (boss.phase === 'ASYMPTOTE_SURGE') statusText = 'Asymptote Surge!';
       this.bossStatusEl.textContent = statusText;
@@ -2130,7 +2132,7 @@ export class GameUI {
       const crit = isCriticalPoint(boss.activeFunction, boss.theta);
       const sign = dEval.value >= 0 ? '+' : '';
       this.equationRibbon.innerHTML = `
-        <span class="eq-term">f(θ) = <strong>${boss.activeFunction}(θ)</strong></span>
+        <span class="eq-term active-wave">f(θ) = <strong>${boss.activeFunction}(θ)</strong></span>
         <span class="eq-sep">·</span>
         <span class="eq-term">θ = <strong>${formatThetaPi(boss.theta).split(' ')[0]}</strong></span>
         <span class="eq-sep">·</span>

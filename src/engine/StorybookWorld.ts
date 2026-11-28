@@ -4,7 +4,7 @@ import { BIOME_LANDMARKS, getBrookCenterZ, getTerrainHeight, getTrailBlend, LAND
 import type { VillageObstacle, InteractiveNpcEntity, WaypointCrystal } from './ProceduralModels';
 import { addBatches, panel, type LandmarkPlacement, type StorybookAsset, type StorybookAssets } from './StorybookArt';
 import { createTownActor } from './StorybookCast';
-import { sweepGeometry, v3, valueNoise } from './SculptKit';
+import { mergeStaticMeshes, sweepGeometry, v3, valueNoise } from './SculptKit';
 
 export interface StorybookArena {
   readonly group: THREE.Group;
@@ -25,6 +25,7 @@ export interface StorybookHaven {
 
 const parchment = new THREE.Color(0xe0c898);
 const courtStone = 0xf0d6aa;
+const farMeadow = new THREE.Color(0x87a9a5);
 const deepTeal = 0x29677b;
 const sunGold = 0xc79036;
 const regionalGround: Record<BossId, THREE.Color> = {
@@ -77,6 +78,7 @@ function makeTerrain(): THREE.Mesh {
     tint.lerp(parchment, town * 0.33);
     const trail = getTrailBlend(x, z);
     tint.lerp(parchment, trail * 0.91);
+    tint.lerp(farMeadow, THREE.MathUtils.smoothstep(Math.hypot(x, z), 55, 109) * .62);
     tint.multiplyScalar(0.965 + random(Math.floor(i / 3)) * 0.074);
     tint.toArray(colors, i * 3);
   }
@@ -86,6 +88,47 @@ function makeTerrain(): THREE.Mesh {
   mesh.name = 'sunlit-valley-ground';
   mesh.receiveShadow = true;
   return mesh;
+}
+
+function paintRidgeline(group: THREE.Group): void {
+  const vertices: number[] = [];
+  const colors: number[] = [];
+  const stone = new THREE.Color();
+  const triangle = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, color: number, shade: number) => {
+    stone.setHex(color).multiplyScalar(shade);
+    for (const point of [a, b, c]) {
+      vertices.push(point.x, point.y, point.z);
+      colors.push(stone.r, stone.g, stone.b);
+    }
+  };
+  for (const [range, [start, arc, lift, color]] of [[.14, 1.42, 12, 0x75959e], [1.9, 1.1, 17, 0x839cae],
+    [3.24, 1.3, 13, 0x709197], [4.96, 1.06, 18, 0x7798a8]].entries()) {
+    const sections = Array.from({ length: 15 }, (_, i) => {
+      const t = i / 14;
+      const angle = start + t * arc;
+      const distance = 105 + random(range * 30 + i) * 6;
+      const x = Math.cos(angle), z = Math.sin(angle);
+      const height = Math.sin(t * Math.PI) ** .8 * (lift * (.65 + .35 * random(range * 40 + i + 8)));
+      const base = getTerrainHeight(x * 91, z * 91);
+      return [v3(x * 94, base - 2, z * 94), v3(x * distance, base + height * .48 + 2, z * distance),
+        v3(x * (distance + 8), base + height + 2, z * (distance + 8)), v3(x * 128, base - 4, z * 128)];
+    });
+    for (let i = 1; i < sections.length; i++) {
+      for (let face = 0; face < 3; face++) {
+        const [a, b, c, d] = [sections[i - 1][face], sections[i][face], sections[i - 1][face + 1], sections[i][face + 1]];
+        const shade = .89 + .15 * random(range * 75 + 3 * i + face);
+        triangle(a, c, b, color, shade);
+        triangle(b, c, d, color, shade * 1.06);
+      }
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geometry.computeVertexNormals();
+  const ridge = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide }));
+  ridge.name = 'painted-valley-ridges';
+  group.add(ridge);
 }
 
 export function addPaintedSky(group: THREE.Object3D): void {
@@ -164,16 +207,16 @@ function gatherTrees(assets: StorybookAssets, group: THREE.Group): void {
     trees.push(place(picks[i % picks.length], x, z, height * 0.77, height, random(i * 5 + 3) * 6.28));
     if (i % 3 === 0) trees.push(place('nature/plant_bushDetailed', x + 2.4, z - 0.9, 1.5, 1.1));
   }
-  const cliffNames: StorybookAsset[] = ['nature/cliff_large_stone', 'nature/cliff_diagonal_stone'];
-  for (let i = 0; i < 32; i++) {
-    const phase = i * Math.PI / 16;
-    const distance = 97 + 4.2 * random(i + 390);
-    const x = Math.cos(phase) * distance, z = Math.sin(phase) * distance;
-    const cliff = place(cliffNames[i % cliffNames.length], x, z, 12 + 8 * random(i + 2), 8 + 9 * random(i + 81), phase);
-    const halfSpan = cliff.span * .5;
-    const base = Math.min(cliff.y, getTerrainHeight(x - halfSpan, z), getTerrainHeight(x + halfSpan, z),
-      getTerrainHeight(x, z - halfSpan), getTerrainHeight(x, z + halfSpan));
-    trees.push({ ...cliff, y: base - 1.5 });
+  for (const [cluster, angle] of [0.48, 1.06, 2.38, 3.79, 4.17, 5.45].entries()) {
+    for (let i = 0; i < 5; i++) {
+      const a = angle + (i - 2) * .047;
+      const r = 96 + random(cluster * 14 + i) * 3;
+      const x = Math.cos(a) * r, z = Math.sin(a) * r;
+      const span = 3 + random(i + cluster) * 3;
+      const rock = place('nature/rock_largeA', x, z, span, 3 + random(i + 9) * 3, a);
+      rock.y = Math.min(rock.y, getTerrainHeight(x - Math.cos(a) * span * .53, z - Math.sin(a) * span * .53)) - .65;
+      trees.push(rock);
+    }
   }
   addBatches(group, assets, trees);
 }
@@ -201,16 +244,6 @@ function compassFace(radius: number, color: number, edge: number): THREE.Group {
   group.add(rose);
   return group;
 }
-
-const around: Record<BossId, readonly (readonly [StorybookAsset, number, number])[]> = {
-  witch: [['forest/tree-high', 6.1, 7.6], ['forest/tree', 5.6, 5.7], ['forest/tent', 4.4, 3.1],
-    ['forest/rocks-low', 3.5, 1.2], ['forest/plant', 2.1, 1.44], ['nature/mushroom_redGroup', 2.45, 1.36]],
-  lich: [['arena/column-damaged', 2.5, 5.2], ['dungeon/column', 2.5, 6.4], ['arena/banner', 1.6, 3.4],
-    ['dungeon/wall-opening', 5.7, 4.2], ['graveyard/urn-round', 1.3, 1.3], ['dungeon/rocks', 3.9, 1.4],
-    ['graveyard/pillar-obelisk', 2.55, 5.3], ['arena/statue', 3.5, 5.7], ['dungeon/barrel', 1.4, 1.2]],
-  dragon: [['nature/cliff_large_stone', 6.4, 6.8], ['cave/template-detail', 5.8, 3.3], ['nature/rock_largeA', 4.2, 4.2],
-    ['cave/gate-rock', 6.7, 5.8], ['nature/cliff_diagonal_stone', 7, 8], ['forest/stones', 4.5, 1.4]],
-};
 
 function placeWaypoint(group: THREE.Group, id: 'hub' | BossId): WaypointCrystal {
   const landmark = LANDMARK_BY_ID[id];
@@ -243,15 +276,42 @@ export function dressGuardianGround(assets: StorybookAssets, group: THREE.Object
   area.add(pad);
   const props: LandmarkPlacement[] = [];
   const obstacles: VillageObstacle[] = [];
-  const kit = around[id];
-  for (let i = 0; i < 32; i++) {
-    const theta = i * Math.PI / 16;
-    const distance = 15.4 + (i % 3) * 3.3;
+  const stage = (asset: StorybookAsset, theta: number, distance: number, span: number, height: number, sink = 0) => {
     const x = anchor.x + Math.cos(theta) * distance, z = anchor.z + Math.sin(theta) * distance;
-    const [asset, span, height] = kit[i % kit.length];
-    if (!edgeClear(x, z, span * 0.46)) continue;
-    props.push(place(asset, x, z, span, height, theta + Math.PI / 2));
-    if (height > 2.5) obstacles.push({ x, z, radius: span * 0.31 });
+    if (!edgeClear(x, z, span * .48)) return;
+    props.push(place(asset, x, z, span, height, theta + Math.PI / 2, -sink));
+    if (height > 2.5) obstacles.push({ x, z, radius: span * .31, height: height - sink });
+  };
+  const outward = Math.atan2(anchor.z, anchor.x);
+  if (id === 'witch') {
+    for (let i = 0; i < 13; i++) {
+      const angle = outward + (i - 6) * .33;
+      stage(i % 3 === 0 ? 'town/tree-crooked' : 'nature/tree_oak', angle, 15.7 + (i % 2) * 2.9, 6 + random(i) * 1.6, 9 + random(i + 2) * 3);
+      stage(i % 2 === 0 ? 'nature/mushroom_redGroup' : 'forest/plant', angle + .13, 13.2, 2.25, 1.12);
+    }
+  } else if (id === 'lich') {
+    stage('dungeon/wall-opening', outward, 17.8, 8.1, 6.1, .55);
+    stage('arena/statue', outward + .38, 16.1, 3.6, 6.6, .62);
+    stage('arena/statue', outward - .38, 16.1, 3.6, 6.6, .62);
+    for (let i = -3; i <= 3; i++) {
+      stage(i % 2 === 0 ? 'arena/column-damaged' : 'dungeon/column', outward + i * .45, 14.7,
+        2.4, 3.8 + random(i + 12) * 3.1, .32);
+      stage(i % 2 === 0 ? 'graveyard/urn-round' : 'dungeon/rocks', outward + i * .52, 13.1, 1.65, .8);
+    }
+    // Recessed-looking altar inlay stays flush so the fight and telegraphs have a clear floor.
+    const altar = new THREE.Mesh(new THREE.CircleGeometry(3.4, 8), surface(0x8d7766));
+    altar.rotation.x = -Math.PI / 2;
+    altar.position.set(anchor.x + Math.cos(outward) * 6.4, anchor.baseHeight + .041, anchor.z + Math.sin(outward) * 6.4);
+    altar.receiveShadow = true;
+    area.add(altar);
+  } else {
+    stage('cave/gate-rock', outward, 18.3, 8.6, 7.2, .95);
+    for (let i = -5; i <= 5; i++) {
+      const angle = outward + i * .24;
+      stage(i % 3 === 0 ? 'cave/template-detail' : 'nature/rock_largeA', angle, 16.8 + random(i + 13) * 3, 5.3 + random(i + 2) * 2.5,
+        3.5 + random(i + 4) * 3.1, .95);
+      stage('forest/stones', angle + .08, 13.8, 3.1, .94, .25);
+    }
   }
   addBatches(area, assets, props);
   group.add(area);
@@ -265,6 +325,7 @@ export function createStorybookArena(assets: StorybookAssets): StorybookArena {
   const obstacles: VillageObstacle[] = [];
   addPaintedSky(group);
   group.add(terrainMesh);
+  paintRidgeline(group);
   gatherTrees(assets, group);
   const water = drawBrook(group);
   const bridge = panel(assets, 'castle/bridge-straight', 0, -0.41, getBrookCenterZ(0), 5.55, 1.18, 9.74);
@@ -407,11 +468,67 @@ function buildCottage(assets: StorybookAssets, variant: number): THREE.Group {
   for (let i = -1; i <= 1; i++) {
     group.add(panel(assets, i === 0 ? 'town/wall-wood-door' : 'town/wall-wood-window-shutters',
       i * step, 0, front, step + .025, height, .23));
-    group.add(panel(assets, 'town/wall-wood', i * step, 0, -front, step + .025, height, .24, Math.PI));
+    group.add(panel(assets, i === 0 ? 'town/wall-wood' : 'town/wall-wood-window-shutters',
+      i * step, 0, -front, step + .025, height, .3, Math.PI));
   }
   for (const side of [-1, 1]) {
-    group.add(panel(assets, 'town/wall-wood-window-shutters', side * (wide / 2 - .07), 0, 0, depth, height, .22, side * Math.PI / 2));
+    for (const row of [-1, 1]) {
+      group.add(panel(assets, 'town/wall-wood-window-shutters', side * (wide / 2 - .07), 0, row * depth / 4,
+        depth / 2 + .03, height, .33, side * Math.PI / 2));
+    }
   }
+  const frame = new THREE.Group();
+  const timber = surface(variant % 2 === 0 ? 0x6f493c : 0x425e59);
+  const plaster = surface(0xe3c297);
+  const mullion = surface(0xe4b77d);
+  const shutter = surface([0x628079, 0x8e684d, 0x527987, 0x788256][variant]);
+  const windowInset = surface(0x3d5261);
+  const door = surface(variant % 2 === 0 ? 0x94594a : 0x496c72);
+  const latch = surface(0xd5a35a);
+  const spar = (x: number, y: number, z: number, w: number, h: number, d: number, material = timber) => {
+    const beam = artMesh(new THREE.BoxGeometry(w, h, d), material);
+    beam.position.set(x, y, z);
+    frame.add(beam);
+  };
+  const openings = new THREE.Group();
+  function casement(x: number, z: number, yaw: number) {
+    const window = new THREE.Group();
+    window.position.set(x, height * .59, z);
+    window.rotation.y = yaw;
+    const piece = (x: number, y: number, z: number, w: number, h: number, depth: number, material: THREE.Material) => {
+      const mesh = artMesh(new THREE.BoxGeometry(w, h, depth), material);
+      mesh.position.set(x, y, z);
+      window.add(mesh);
+    };
+    piece(0, 0, 0, .72, .81, .09, mullion);
+    piece(0, 0, .05, .51, .60, .05, windowInset);
+    piece(0, 0, .081, .05, .60, .04, mullion);
+    piece(0, 0, .081, .51, .05, .04, mullion);
+    piece(-.50, 0, .015, .28, .68, .11, shutter);
+    piece(.50, 0, .015, .28, .68, .11, shutter);
+    piece(0, -.41, .04, 1.24, .11, .18, plaster);
+    openings.add(window);
+  }
+  for (const face of [-1, 1]) {
+    const z = face * (front + .16);
+    spar(0, .12, z, wide + .16, .25, .15, plaster);
+    spar(0, height - .16, z, wide + .13, .19, .15);
+    for (const beam of [-.46, -.165, .165, .46]) spar(wide * beam, height * .5, z, .14, height, .14);
+    spar(face * (wide * .5 + .05), .12, 0, .16, .25, depth + .13, plaster);
+    for (const z of [-depth * .45, 0, depth * .45]) spar(face * (wide * .5 + .04), height * .5, z, .16, height, .13);
+    for (const x of [-step, step]) casement(x, face * (front + .21), face > 0 ? 0 : Math.PI);
+    for (const z of [-depth / 4, depth / 4]) casement(face * (wide / 2 + .13), z, face * Math.PI / 2);
+  }
+  spar(0, height - .16, 0, wide + .14, .18, depth + .16);
+  spar(0, .95, front + .13, 1.18, 1.9, .20);
+  spar(0, .90, front + .25, .91, 1.76, .13, door);
+  spar(0, .54, front + .33, .79, .08, .05, shutter);
+  spar(0, 1.25, front + .33, .79, .08, .05, shutter);
+  spar(.30, .88, front + .35, .09, .09, .07, latch);
+  spar(0, .077, front + .29, 1.45, .15, .48, plaster);
+  frame.add(openings);
+  mergeStaticMeshes(frame);
+  group.add(frame);
   const roofAsset = variant % 2 === 0 ? 'town/roof-high-gable' : 'town/roof-gable';
   group.add(panel(assets, roofAsset, 0, height - .08, 0, wide + .72, 2.0, depth + .73));
   group.add(panel(assets, 'town/chimney', wide * .29, height + .91, -depth * .17, .52, 1.37, .55));
@@ -434,7 +551,7 @@ function assembleWall(group: THREE.Group, assets: StorybookAssets, obstacles: Vi
         group.add(panel(assets, 'castle/wall', x, getTerrainHeight(x, z) - .42, z, distance / pieces + .13, 3.45, .82, yaw));
         for (const offset of [-.25, .25]) {
           const u = (j + .5 + offset) / pieces;
-          obstacles.push({ x: THREE.MathUtils.lerp(a.x, b.x, u), z: THREE.MathUtils.lerp(a.z, b.z, u), radius: 1.15 });
+          obstacles.push({ x: THREE.MathUtils.lerp(a.x, b.x, u), z: THREE.MathUtils.lerp(a.z, b.z, u), radius: 1.15, height: 3.1 });
         }
       }
     }
@@ -443,13 +560,44 @@ function assembleWall(group: THREE.Group, assets: StorybookAssets, obstacles: Vi
       group.add(panel(assets, 'castle/tower-square-base-border', x, y, z, 3.5, 2.46, 3.6));
       group.add(panel(assets, 'castle/tower-square-mid-windows', x, y + 2.41, z, 3.01, 2.07, 3.11));
       group.add(panel(assets, 'castle/tower-square-top-roof-rounded', x, y + 4.42, z, 3.76, 2.72, 3.76));
-      obstacles.push({ x, z, radius: 1.80 });
+      obstacles.push({ x, z, radius: 1.80, height: 6.65 });
     }
   }
   for (const { x, z } of Object.values(TOWN_GATES)) {
     group.add(panel(assets, 'castle/tower-square-arch', x, getTerrainHeight(x, z) - .03, z, 5.71, 5.65, 2.05));
     group.add(panel(assets, 'castle/flag-wide', x, getTerrainHeight(x, z) + 5.18, z, 2.52, 1.38, .34, Math.PI / 8));
   }
+}
+
+function addPlazaPaving(group: THREE.Group): void {
+  const stones: [number, number, number, number][] = [];
+  for (let row = -10; row <= 12; row++) {
+    for (let col = -8; col <= 8; col++) {
+      const x = col * 1.27 + (Math.abs(row) % 2) * .63;
+      const z = row * 1.03;
+      const r = Math.hypot(x, z);
+      const walkToGazebo = z < -8.7 && Math.abs(x) < 2.5;
+      if (r < 2.1 || (r > 10.85 && !walkToGazebo)) continue;
+      const cross = Math.abs(x) < .68 || Math.abs(z) < .48;
+      stones.push([x, z, cross ? .95 : 1.17, cross ? 0xd3ad69 : random(row * 21 + col) > .52 ? 0xe4cba2 : 0xdbc096]);
+    }
+  }
+  const shape = new THREE.Shape().moveTo(-.44, -.48).lineTo(.44, -.48).lineTo(.5, -.40).lineTo(.5, .40)
+    .lineTo(.43, .48).lineTo(-.43, .48).lineTo(-.5, .40).lineTo(-.5, -.40);
+  const tile = new THREE.ShapeGeometry(shape);
+  tile.rotateX(-Math.PI / 2);
+  const paving = new THREE.InstancedMesh(tile, surface(0xffffff), stones.length);
+  const matrix = new THREE.Matrix4();
+  const color = new THREE.Color();
+  stones.forEach(([x, z, width, tint], i) => {
+    matrix.makeScale(width, 1, 1);
+    matrix.setPosition(x, Math.max(.072, getTerrainHeight(x, z) + .055), z);
+    paving.setMatrixAt(i, matrix);
+    paving.setColorAt(i, color.setHex(tint));
+  });
+  paving.name = 'solstice-pavers';
+  paving.receiveShadow = true;
+  group.add(paving);
 }
 
 export function createStorybookHaven(assets: StorybookAssets): StorybookHaven {
@@ -461,6 +609,7 @@ export function createStorybookHaven(assets: StorybookAssets): StorybookHaven {
   const court = compassFace(11.6, courtStone, 0xc69045);
   court.position.y = 0.052;
   group.add(court);
+  addPlazaPaving(group);
   const fountain = panel(assets, 'town/fountain-round', 0, 0.075, 0, 4.3, 1.13, 4.3);
   const basin = new THREE.Mesh(new THREE.CircleGeometry(1.57, 20), new THREE.MeshStandardMaterial({
     color: 0x62bbc9, emissive: 0x195869, emissiveIntensity: 0.22, roughness: 0.32,
@@ -476,18 +625,18 @@ export function createStorybookHaven(assets: StorybookAssets): StorybookHaven {
     ribbons.add(bend);
   }
   group.add(fountain, basin, ribbons);
-  obstacles.push({ x: 0, z: 0, radius: 2.4 });
+  obstacles.push({ x: 0, z: 0, radius: 2.4, height: 1.28 });
   updates.push((dt) => { ribbons.rotation.y += dt * .49; });
 
   assembleWall(group, assets, obstacles);
-  const houses = [{ x: -15, z: -7.4, yaw: .45 }, { x: 15.4, z: -7.2, yaw: -.52 },
-    { x: -15.8, z: 10.9, yaw: 2.05 }, { x: 15.5, z: 11.5, yaw: -2.18 }];
+  const houses = [{ x: -15, z: -7.4, yaw: 1.03 }, { x: 15.4, z: -7.2, yaw: -1.09 },
+    { x: -15.8, z: 10.9, yaw: 2.12 }, { x: 15.5, z: 11.5, yaw: -2.2 }];
   houses.forEach(({ x, z, yaw }, index) => {
     const house = buildCottage(assets, index);
     house.position.set(x, getTerrainHeight(x, z) - .12, z);
     house.rotation.y = yaw;
     group.add(house);
-    obstacles.push({ x, z, radius: 3.05 });
+    obstacles.push({ x, z, radius: 3.05, height: 5.1 });
   });
 
   const decor: LandmarkPlacement[] = [
@@ -501,6 +650,14 @@ export function createStorybookHaven(assets: StorybookAssets): StorybookHaven {
     place('town/hedge', -8.6, -13.9, 4.0, 1.16, 1.55), place('town/hedge', 8.6, -13.9, 4.0, 1.16, 1.55),
   ];
   for (const direction of [-1, 1]) {
+    const stallX = direction < 0 ? -10.1 : 10.3;
+    const stallZ = direction < 0 ? -4.2 : -4.05;
+    decor.push(place(direction < 0 ? 'food/bread' : 'food/cheese', stallX + direction * .6, stallZ, .68, .28, 0, 1.03));
+    for (let i = 0; i < 4; i++) {
+      decor.push(place('food/apple', stallX + (i - 1.5) * .24, stallZ + .31, .20, .22, i, 1.04));
+      decor.push(place('nature/plant_bushDetailed', direction * (11.8 + i * .49), -14.6 + direction * i * .45, 1.15, .68));
+      decor.push(place('nature/flower_purpleA', direction * (5.4 + i * .55), -12.1 + i * .44, .48, .38, i * 1.9));
+    }
     for (const z of [-9, 2.8, 11.2]) {
       decor.push(place('town/lantern', direction * (z < -2 ? 6.4 : 6.1), z, .69, 1.03, 0, 1.12));
       decor.push(place('castle/wall-pillar', direction * (z < -2 ? 6.4 : 6.1), z, .52, 1.22));
@@ -510,8 +667,8 @@ export function createStorybookHaven(assets: StorybookAssets): StorybookHaven {
     }
   }
   addBatches(group, assets, decor);
-  for (const { asset, x, z, span } of decor) {
-    if (asset.includes('stall') || asset.includes('cart') || asset.includes('tree')) obstacles.push({ x, z, radius: span * .40 });
+  for (const { asset, x, z, span, height } of decor) {
+    if (asset.includes('stall') || asset.includes('cart') || asset.includes('tree')) obstacles.push({ x, z, radius: span * .40, height });
   }
 
   const astrolabe = createSunObservatory();

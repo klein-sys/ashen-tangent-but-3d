@@ -231,7 +231,7 @@ export class GameEngine {
     this.scene = new THREE.Scene();
     // Radiant daylight azure sky & soft horizon haze
     this.scene.background = new THREE.Color(0xb9dfed);
-    this.scene.fog = new THREE.FogExp2(0xdce6dc, 0.0065);
+    this.scene.fog = new THREE.FogExp2(0xcbdde1, 0.0069);
 
     this.camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 260);
     this.camera.add(new THREE.Object3D());
@@ -249,10 +249,10 @@ export class GameEngine {
     this.composer.addPass(new OutputPass());
 
     // Three.js r187 Daylight Sun & Sky Lighting Rig
-    const hemi = new THREE.HemisphereLight(0xfff5e6, 0x8d987b, 1.65);
+    const hemi = new THREE.HemisphereLight(0xe4f0ff, 0x8a987c, 1.33);
     this.scene.add(hemi);
 
-    this.keyLight = new THREE.DirectionalLight(0xffd9a5, 2.65);
+    this.keyLight = new THREE.DirectionalLight(0xffdfa9, 2.75);
     this.keyLight.position.set(28, 48, -36);
     this.scene.add(this.keyLight.target);
     const cam = this.keyLight.shadow.camera;
@@ -504,6 +504,8 @@ export class GameEngine {
         saveProgression(this.progression);
         this.started = false;
         this.paused = false;
+        this.camera.fov = 60;
+        this.camera.updateProjectionMatrix();
         this.playerRig.setFirstPersonHidden(false);
         this.audio.setMusicActive(false);
         this.input.setUiBlocked(true);
@@ -976,13 +978,12 @@ export class GameEngine {
       this.totalTime += renderedDt;
       this.stepEnvironmentVisuals();
       if (!this.started) {
-        const orbitRadius = 27;
-        const orbitSpeed = 0.08;
-        const camX = Math.cos(this.totalTime * orbitSpeed) * orbitRadius;
-        const camZ = Math.sin(this.totalTime * orbitSpeed) * orbitRadius;
-        const camY = getTerrainHeight(camX, camZ) + 15.5;
-        this.camera.position.set(camX, camY, camZ);
-        this.camera.lookAt(0, 3, 0);
+        const drift = Math.sin(this.totalTime * .105);
+        const portrait = this.camera.aspect < 1;
+        const x = -17 + 2.2 * drift;
+        const z = 16 + 1.8 * drift;
+        this.camera.position.set(x, 12.7 + .55 * drift, z);
+        this.camera.lookAt(portrait ? 1.5 : -4, portrait ? .1 : 2.4, -9);
       } else {
         this.cameraCtrl.update(
           this.camera,
@@ -991,6 +992,7 @@ export class GameEngine {
           renderedDt,
           renderedDt,
           this.settings.shakeStrength,
+          this.village.obstacles,
         );
       }
     }
@@ -1458,7 +1460,7 @@ export class GameEngine {
 
         this.bossLight.position.set(boss.x, boss.y + 3.2, boss.z);
         this.bossLight.color.setHex(BOSS_CONFIGS[boss.id].accentColor);
-        lockTarget = new THREE.Vector3(boss.x, boss.y + 1.8, boss.z);
+        lockTarget = new THREE.Vector3(boss.x, boss.y + (id === 'dragon' ? 2.85 : 1.8), boss.z);
       }
     }
 
@@ -1477,6 +1479,8 @@ export class GameEngine {
       dt,
       realDt,
       this.settings.shakeStrength,
+      this.village.obstacles,
+      this.activeBossId === 'dragon',
     );
 
     if (this.player.hp <= 0) {

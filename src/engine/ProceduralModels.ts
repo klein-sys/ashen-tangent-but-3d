@@ -4261,6 +4261,8 @@ export interface VillageObstacle {
   x: number;
   z: number;
   radius: number;
+  /** Above-terrain extent used by the camera. Movement uses the footprint only. */
+  height?: number;
 }
 
 export interface CastleWallSection {
