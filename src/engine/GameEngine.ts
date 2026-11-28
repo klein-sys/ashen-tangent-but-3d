@@ -515,7 +515,7 @@ export class GameEngine {
         this.playerPos.set(0, getTerrainHeight(0, 4), 4);
         this.playerYaw = Math.PI;
         this.playerRig.root.position.copy(this.playerPos);
-        this.cameraCtrl.resetSmoothing(this.playerPos, this.playerYaw);
+        this.cameraCtrl.resetSmoothing(this.playerPos, 0);
         this.syncControlVisibility();
         this.ui.showTitleOverlay(this.settings);
         this.ui.showToast('SAVED & RETURNED TO TITLE');
@@ -692,7 +692,7 @@ export class GameEngine {
     this.lastFrameTimestamp = performance.now();
     this.updateCampaignObjective();
     this.ui.setHUDVisible(true);
-    this.cameraCtrl.resetSmoothing(this.playerPos, this.playerYaw);
+    this.cameraCtrl.resetSmoothing(this.playerPos, this.playerYaw - Math.PI);
     this.syncControlVisibility();
     this.restoreGameplayInput();
     this.audio.setMusicActive(true);
@@ -894,7 +894,7 @@ export class GameEngine {
       (visitRelic ? relic.x : landmark.x) - targetX,
       (visitRelic ? relic.z : landmark.z) - targetZ,
     );
-    this.cameraCtrl.resetSmoothing(this.playerPos, this.playerYaw);
+    this.cameraCtrl.resetSmoothing(this.playerPos, this.playerYaw - Math.PI);
 
     if (target === 'hub') {
       this.restSanctuary();
