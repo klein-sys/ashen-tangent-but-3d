@@ -81,12 +81,22 @@ export class InteractiveAtlas {
   private handlers: AtlasHandlers;
   private selectedLandmark: BiomeLandmark | null = null;
   private isOpen = false;
+  private opener: HTMLElement | null = null;
 
   constructor(handlers: AtlasHandlers, parent?: HTMLElement) {
     this.handlers = handlers;
     this.root = document.createElement('div');
     this.root.id = 'atlas-modal';
     this.root.className = 'modal-backdrop hidden atlas-backdrop';
+    this.root.addEventListener('keydown', (event) => {
+      if (event.key !== 'Tab') return;
+      const buttons = this.root.querySelectorAll<HTMLButtonElement>('button');
+      const first = buttons[0];
+      const last = buttons[buttons.length - 1];
+      if (document.activeElement !== (event.shiftKey ? first : last)) return;
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    });
     const mountTarget = parent ?? (typeof document !== 'undefined' && document.body ? document.body : null);
     if (mountTarget && typeof mountTarget.appendChild === 'function') {
       mountTarget.appendChild(this.root);
@@ -102,14 +112,21 @@ export class InteractiveAtlas {
     playerYaw: number,
     progression?: ProgressionState,
   ): void {
+    if (this.isOpen) return;
+    const focused = document.activeElement as HTMLElement | null;
+    this.opener = focused !== document.body ? focused : null;
     this.isOpen = true;
     this.root.classList.remove('hidden');
     this.render(playerPos, playerYaw, progression);
+    this.root.querySelector<HTMLButtonElement>('#atlas-close-btn')?.focus({ preventScroll: true });
   }
 
   public close(): void {
+    if (!this.isOpen) return;
     this.isOpen = false;
     this.root.classList.add('hidden');
+    this.opener?.focus({ preventScroll: true });
+    this.opener = null;
     this.handlers.onClose();
   }
 
@@ -266,7 +283,11 @@ export class InteractiveAtlas {
       el.addEventListener('click', () => {
         const id = el.getAttribute('data-landmark-id');
         this.selectedLandmark = BIOME_LANDMARKS.find((lm) => lm.id === id) ?? null;
+        const scrollTop = this.root.querySelector('.atlas-window')?.scrollTop ?? 0;
         this.render(playerPos, playerYaw, progression);
+        const panel = this.root.querySelector<HTMLElement>('.atlas-window');
+        if (panel) panel.scrollTop = scrollTop;
+        this.root.querySelector<HTMLButtonElement>('.atlas-pin-wrapper.selected .atlas-pin-btn')?.focus({ preventScroll: true });
       });
     });
 

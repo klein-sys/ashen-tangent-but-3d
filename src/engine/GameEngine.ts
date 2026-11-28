@@ -504,6 +504,7 @@ export class GameEngine {
         saveProgression(this.progression);
         this.started = false;
         this.paused = false;
+        this.playerRig.setFirstPersonHidden(false);
         this.audio.setMusicActive(false);
         this.input.setUiBlocked(true);
         this.input.setPointerLockAllowed(false);
@@ -520,6 +521,7 @@ export class GameEngine {
       onWarpBoss: (target) => {
         this.warpToLandmark(target);
       },
+      onCloseDialogue: () => this.closeDialogueAndRestoreControls(),
       onSelectSigil: (sigil) => this.equipSigil(sigil),
       onTogglePov: () => this.handleTogglePov(),
       onToggleLockOn: () => this.handleToggleLockOn(),
@@ -684,6 +686,7 @@ export class GameEngine {
   private beginGameplay(): void {
     this.started = true;
     this.paused = false;
+    this.playerRig.setFirstPersonHidden(this.cameraCtrl.pov === 'first');
     this.lastFrameTimestamp = performance.now();
     this.updateCampaignObjective();
     this.ui.setHUDVisible(true);

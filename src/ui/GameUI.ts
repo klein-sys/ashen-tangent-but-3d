@@ -75,6 +75,7 @@ export interface UIHandlers {
   onOpenSettings: () => void;
   onCloseSettings: () => void;
   onInteract?: () => void;
+  onCloseDialogue?: () => void;
   onSaveProgress?: () => void;
   onReturnToTown?: () => void;
   onQuitToTitle?: () => void;
@@ -97,6 +98,7 @@ export class GameUI {
 
   private titleOverlay!: HTMLElement;
   private settingsModal!: HTMLElement;
+  private settingsOpener: HTMLElement | null = null;
   private workedModal!: HTMLElement;
   private sigilPicker!: HTMLElement;
   private relicModal!: HTMLElement;
@@ -131,6 +133,7 @@ export class GameUI {
   private dialoguePoints!: HTMLElement;
   private dialogueBody!: HTMLElement;
   private dialogueChoices!: HTMLElement;
+  private dialogueOpener: HTMLElement | null = null;
   private mTalkBtn!: HTMLElement;
 
   private bossHud!: HTMLElement;
@@ -314,9 +317,9 @@ export class GameUI {
             <div class="m-util-icon" data-icon="speech">${folioIcon('speech')}</div>
             <span class="m-util-label">TALK</span>
           </button>
-          <button id="m-sigils" class="m-util-btn" aria-label="Sigils" aria-haspopup="dialog">
-            <div class="m-util-icon">${folioIcon('star')}</div>
-            <span class="m-util-label">SIGILS</span>
+          <button id="m-sigils" class="m-util-btn" aria-label="Choose a sigil. Cosine equipped." aria-haspopup="dialog">
+            <span id="m-equipped-sigil" class="m-util-icon">cos θ</span>
+            <span class="m-util-label">Sigils</span>
           </button>
         </div>
 
@@ -355,7 +358,7 @@ export class GameUI {
       </div>
 
       <!-- Interactive Dialogue & Quest Overlay -->
-      <div id="dialogue-card" class="dialogue-card hidden interactive">
+      <div id="dialogue-card" class="dialogue-card hidden interactive" role="dialog" aria-modal="true" aria-labelledby="dialogue-speaker-name" aria-describedby="dialogue-body">
         <div class="dialogue-top">
           <div id="dialogue-portrait" class="dialogue-portrait">${folioPortrait('aurelius')}</div>
           <div class="dialogue-speaker-meta">
@@ -366,6 +369,7 @@ export class GameUI {
             <span id="dialogue-lvl" class="astral-badge">Level 1</span>
             <span id="dialogue-points" class="astral-badge">0 Points</span>
           </div>
+          <button id="dialogue-close" type="button" class="adv-btn dialogue-close" aria-label="Close conversation">${folioIcon('close')}</button>
         </div>
         <div id="dialogue-body" class="dialogue-body"></div>
         <div id="dialogue-choices" class="dialogue-choices"></div>
@@ -430,6 +434,18 @@ export class GameUI {
     this.interactPrompt = this.root.querySelector('#interact-prompt')!;
     this.interactLabel = this.root.querySelector('#interact-label')!;
     this.dialogueCard = this.root.querySelector('#dialogue-card')!;
+    this.dialogueCard.querySelector('#dialogue-close')?.addEventListener('click', () => this.handlers.onCloseDialogue?.());
+    this.dialogueCard.addEventListener('keydown', (event) => {
+      if (event.code === 'Space') event.stopPropagation();
+      if (event.key !== 'Tab') return;
+      event.stopPropagation();
+      const buttons = this.dialogueCard.querySelectorAll<HTMLButtonElement>('button');
+      const first = buttons[0];
+      const last = buttons[buttons.length - 1];
+      if (document.activeElement !== (event.shiftKey ? first : last)) return;
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    });
     this.dialoguePortrait = this.root.querySelector('#dialogue-portrait')!;
     this.dialogueSpeakerName = this.root.querySelector('#dialogue-speaker-name')!;
     this.dialogueSpeakerTitle = this.root.querySelector('#dialogue-speaker-title')!;
@@ -585,11 +601,13 @@ export class GameUI {
   public showTitleMainView(): void {
     this.titleView = 'main';
     this.buildTitleOverlay();
+    this.titleOverlay.querySelector<HTMLButtonElement>('#btn-title-settings')?.focus({ preventScroll: true });
   }
 
   public openTitleSettings(): void {
     this.titleView = 'settings';
     this.buildTitleOverlay();
+    this.titleOverlay.querySelector<HTMLButtonElement>('#btn-sidebar-back')?.focus({ preventScroll: true });
   }
 
   public showTitleOverlay(settings?: GameSettings): void {
@@ -604,9 +622,32 @@ export class GameUI {
 
   public syncSettings(settings: GameSettings): void {
     this.currentSettings = { ...settings };
-    if (this.titleView === 'settings' && !this.titleOverlay.classList.contains('hidden')) {
-      this.renderTitleSettingsView();
+    if (!this.isTitleSettingsOpen()) return;
+    const selections = { preset: settings.preset, fps: settings.fpsCap, ctrl: settings.controlMode };
+    for (const [name, value] of Object.entries(selections)) {
+      const attribute = `data-sidebar-${name}`;
+      for (const button of this.titleOverlay.querySelectorAll(`[${attribute}]`)) {
+        const active = button.getAttribute(attribute) === String(value);
+        button.classList.toggle('active', active);
+        button.setAttribute('aria-pressed', String(active));
+      }
     }
+    const switches = {
+      '#sidebar-opt-fps': [settings.showFps, 'SHOWN', 'HIDDEN'],
+      '#sidebar-guided-math': [settings.guidedMath, 'ON', 'OFF'],
+      '#sidebar-opt-audio': [settings.audioEnabled, 'ON', 'MUTED'],
+    } as const;
+    for (const [selector, [enabled, on, off]] of Object.entries(switches)) {
+      const button = this.titleOverlay.querySelector(selector);
+      if (!button) continue;
+      button.classList.toggle('active', enabled);
+      button.setAttribute('aria-pressed', String(enabled));
+      button.textContent = enabled ? on : off;
+    }
+    const slider = this.titleOverlay.querySelector<HTMLInputElement>('#sidebar-opt-sens');
+    const readout = this.titleOverlay.querySelector('#sidebar-sens-val');
+    if (slider && slider.value !== String(settings.sensitivity)) slider.value = String(settings.sensitivity);
+    if (readout) readout.textContent = `${settings.sensitivity.toFixed(1)}×`;
   }
 
   public isWorkedExampleOpen(): boolean {
@@ -643,18 +684,12 @@ export class GameUI {
       <div class="title-sidebar-content">
         <div class="title-card sidebar-view-pane">
           <header class="title-cover">
-            <div class="title-crest">SUNLIT VALLEY</div>
             <h1 class="title-main">ASHEN <span>TANGENT</span></h1>
             ${FOLIO_ASTROLABE}
           </header>
           <p class="title-desc">
-            Explore Sunlit Valley and help protect Solstice Haven. Use trigonometric derivatives to break the
-            guardians’ wards, recover three relics, and restore the Celestial Astrolabe.
+            Protect Solstice Haven. Use trigonometric derivatives to break the guardians’ wards and recover three relics to restore the Celestial Astrolabe.
           </p>
-          <div class="controls-cheat">
-            <div><strong>Desktop:</strong> WASD Move · Shift Sprint · Space Jump · Ctrl/C Dash · LMB Strike · RMB/E Cast Sigil · 1–6 Select · Q Sigils · F Interact · M Atlas · V POV · Esc Menu</div>
-            <div><strong>Mobile:</strong> Left Stick to move · Right Drag to look · Tap Sigils or Cast</div>
-          </div>
           <div class="title-actions">
             ${
               hasSave
@@ -671,7 +706,7 @@ export class GameUI {
               <button id="start-hub-btn" class="adv-btn primary glow-btn"><span>Enter Sunlit Valley</span>${folioIcon('arrow')}</button>
               `
             }
-            <div class="title-quick-warps">
+            <nav class="title-quick-warps" aria-label="Quick waypoints">
               <span class="warp-label">Quick waypoints</span>
               ${BOSS_ORDER.map((id) => {
                 const { biomeName, functions } = BOSS_CONFIGS[id];
@@ -681,7 +716,7 @@ export class GameUI {
                   <span class="waypoint-math">${functions.join(' / ')}</span>
                 </button>`;
               }).join('')}
-            </div>
+            </nav>
             <div class="title-footer-row">
               <button id="btn-title-fullscreen" class="adv-btn text-btn">${folioIcon('expand')} Fullscreen</button>
               <button id="btn-title-controls" class="adv-btn text-btn">${folioIcon('book')} Controls</button>
@@ -762,8 +797,7 @@ export class GameUI {
             </button>
           </div>
 
-          <div class="title-crest">${folioIcon('settings')} SANCTUARY</div>
-          <h2 class="sidebar-section-title">SANCTUARY SETTINGS</h2>
+          <h2 class="sidebar-section-title">Settings</h2>
 
           <div class="sidebar-settings-list">
             <div class="setting-row">
@@ -772,7 +806,7 @@ export class GameUI {
                 ${presets
                   .map(
                     (p) =>
-                      `<button data-sidebar-preset="${p}" class="pill-btn ${this.currentSettings.preset === p ? 'active' : ''}">${PRESET_PROFILES[p].label}</button>`,
+                      `<button data-sidebar-preset="${p}" class="pill-btn ${this.currentSettings.preset === p ? 'active' : ''}" aria-pressed="${this.currentSettings.preset === p}">${PRESET_PROFILES[p].label}</button>`,
                   )
                   .join('')}
               </div>
@@ -784,7 +818,7 @@ export class GameUI {
                 ${fpsCaps
                   .map(
                     (f) =>
-                      `<button data-sidebar-fps="${f}" class="pill-btn ${this.currentSettings.fpsCap === f ? 'active' : ''}">${f === 0 ? 'Max' : `${f}`}</button>`,
+                      `<button data-sidebar-fps="${f}" class="pill-btn ${this.currentSettings.fpsCap === f ? 'active' : ''}" aria-pressed="${this.currentSettings.fpsCap === f}">${f === 0 ? 'Max' : `${f}`}</button>`,
                   )
                   .join('')}
               </div>
@@ -796,7 +830,7 @@ export class GameUI {
                 ${controls
                   .map(
                     (c) =>
-                      `<button data-sidebar-ctrl="${c}" class="pill-btn ${this.currentSettings.controlMode === c ? 'active' : ''}">${c.toUpperCase()}</button>`,
+                      `<button data-sidebar-ctrl="${c}" class="pill-btn ${this.currentSettings.controlMode === c ? 'active' : ''}" aria-pressed="${this.currentSettings.controlMode === c}">${c}</button>`,
                   )
                   .join('')}
               </div>
@@ -804,7 +838,7 @@ export class GameUI {
 
             <div class="setting-row inline-row">
               <span class="setting-title">Show FPS Overlay</span>
-              <button id="sidebar-opt-fps" class="pill-btn ${this.currentSettings.showFps ? 'active' : ''}">
+              <button id="sidebar-opt-fps" class="pill-btn ${this.currentSettings.showFps ? 'active' : ''}" aria-label="Show FPS overlay" aria-pressed="${this.currentSettings.showFps}">
                 ${this.currentSettings.showFps ? 'SHOWN' : 'HIDDEN'}
               </button>
             </div>
@@ -816,14 +850,14 @@ export class GameUI {
 
             <div class="setting-row inline-row">
               <span class="setting-title">Game Audio</span>
-              <button id="sidebar-opt-audio" class="pill-btn ${this.currentSettings.audioEnabled ? 'active' : ''}">
+              <button id="sidebar-opt-audio" class="pill-btn ${this.currentSettings.audioEnabled ? 'active' : ''}" aria-label="Game audio" aria-pressed="${this.currentSettings.audioEnabled}">
                 ${this.currentSettings.audioEnabled ? 'ON' : 'MUTED'}
               </button>
             </div>
 
             <div class="setting-row">
               <div class="setting-title-row">
-                <span class="setting-title">Camera Sensitivity</span>
+                <label for="sidebar-opt-sens" class="setting-title">Camera Sensitivity</label>
                 <span id="sidebar-sens-val" class="setting-val-badge">${this.currentSettings.sensitivity.toFixed(1)}×</span>
               </div>
               <input id="sidebar-opt-sens" type="range" min="0.4" max="2.2" step="0.1" value="${this.currentSettings.sensitivity}" class="adv-slider full-width" />
@@ -852,7 +886,6 @@ export class GameUI {
         const preset = el.getAttribute('data-sidebar-preset') as GraphicsPreset;
         this.currentSettings = { ...this.currentSettings, preset };
         this.handlers.onUpdateSettings(this.currentSettings);
-        this.renderTitleSettingsView();
       });
     });
 
@@ -861,7 +894,6 @@ export class GameUI {
         const fpsCap = Number(el.getAttribute('data-sidebar-fps')) as FpsCap;
         this.currentSettings = { ...this.currentSettings, fpsCap };
         this.handlers.onUpdateSettings(this.currentSettings);
-        this.renderTitleSettingsView();
       });
     });
 
@@ -870,26 +902,22 @@ export class GameUI {
         const controlMode = el.getAttribute('data-sidebar-ctrl') as ControlSchemeMode;
         this.currentSettings = { ...this.currentSettings, controlMode };
         this.handlers.onUpdateSettings(this.currentSettings);
-        this.renderTitleSettingsView();
       });
     });
 
     this.titleOverlay.querySelector('#sidebar-opt-fps')?.addEventListener('click', () => {
       this.currentSettings = { ...this.currentSettings, showFps: !this.currentSettings.showFps };
       this.handlers.onUpdateSettings(this.currentSettings);
-      this.renderTitleSettingsView();
     });
 
     this.titleOverlay.querySelector('#sidebar-guided-math')?.addEventListener('click', () => {
       this.currentSettings = { ...this.currentSettings, guidedMath: !this.currentSettings.guidedMath };
       this.handlers.onUpdateSettings(this.currentSettings);
-      this.renderTitleSettingsView();
     });
 
     this.titleOverlay.querySelector('#sidebar-opt-audio')?.addEventListener('click', () => {
       this.currentSettings = { ...this.currentSettings, audioEnabled: !this.currentSettings.audioEnabled };
       this.handlers.onUpdateSettings(this.currentSettings);
-      this.renderTitleSettingsView();
     });
 
     const sensInput = this.titleOverlay.querySelector('#sidebar-opt-sens') as HTMLInputElement | null;
@@ -1139,7 +1167,6 @@ export class GameUI {
 
   public closeAtlas(): void {
     this.atlas.close();
-    this.handlers.onCloseAtlas?.();
   }
 
   public toggleAtlas(
@@ -1155,7 +1182,10 @@ export class GameUI {
   }
 
   public closeSettingsModal(): void {
+    if (this.settingsModal.classList.contains('hidden')) return;
     this.settingsModal.classList.add('hidden');
+    this.settingsOpener?.focus({ preventScroll: true });
+    this.settingsOpener = null;
   }
 
   public showToast(msg: string, durationMs = 1850): void {
@@ -1207,6 +1237,10 @@ export class GameUI {
     progression?: ProgressionState,
   ): void {
     this.currentSettings = settings;
+    if (this.settingsModal.classList.contains('hidden')) {
+      const focused = document.activeElement as HTMLElement | null;
+      this.settingsOpener = focused !== document.body ? focused : null;
+    }
     this.settingsModal.classList.remove('hidden');
     const presets: GraphicsPreset[] = ['low', 'medium', 'high', 'ultra'];
     const fpsCaps: FpsCap[] = [30, 60, 120, 0];
@@ -1227,7 +1261,7 @@ export class GameUI {
     const scaleCount = progression ? getInventoryCount(progression, 'drakeScale') : 0;
 
     this.settingsModal.innerHTML = `
-      <div class="adventure-modal settings-card pause-modal">
+      <div class="adventure-modal settings-card pause-modal" role="dialog" aria-modal="true" aria-label="${player ? 'Pause menu' : 'Controls'}">
         <div class="modal-tabs">
           <button id="tab-gameplay" class="tab-btn ${activeTab === 'gameplay' ? 'active' : ''}">${folioIcon('book')} Sanctuary</button>
           <button id="tab-controls" class="tab-btn ${activeTab === 'controls' ? 'active' : ''}">${folioIcon('compass')} Controls</button>
@@ -1240,8 +1274,8 @@ export class GameUI {
             <div class="hero-pause-header">
               <div class="hero-pause-avatar">${folioIcon('blade')}</div>
               <div class="hero-pause-meta">
-                <div class="hero-pause-title">ASTRAL SPELLBLADE</div>
-                <div class="hero-pause-sub">Level ${progression ? progression.level : 1} · ${progSummary}</div>
+                <div class="hero-pause-title">Spellblade</div>
+                <div class="hero-pause-sub">${progSummary}</div>
               </div>
 
             </div>
@@ -1571,7 +1605,7 @@ export class GameUI {
         </div>
 
         <div class="modal-footer">
-          <button id="opt-close" class="adv-btn primary">Resume Adventure</button>
+          <button id="opt-close" class="adv-btn primary">${player ? 'Resume Adventure' : 'Back to Title'}</button>
         </div>
       </div>
     `;
@@ -1710,6 +1744,20 @@ export class GameUI {
       this.closeSettingsModal();
       this.handlers.onCloseSettings();
     });
+
+    const dialog = this.settingsModal.querySelector('.settings-card')!;
+    dialog.addEventListener('keydown', (event) => {
+      const key = event as KeyboardEvent;
+      if (key.key !== 'Tab') return;
+      const controls = Array.from(dialog.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled)'))
+        .filter((element) => element.getClientRects().length > 0);
+      const first = controls[0];
+      const last = controls.at(-1);
+      if (!first || !last || document.activeElement !== (key.shiftKey ? first : last)) return;
+      key.preventDefault();
+      (key.shiftKey ? last : first).focus();
+    });
+    this.settingsModal.querySelector<HTMLButtonElement>(`#tab-${activeTab}`)?.focus({ preventScroll: true });
   }
 
   public isCutsceneActive(): boolean {
@@ -2103,6 +2151,11 @@ export class GameUI {
     const path = this.activeSigilPill.querySelector('path')!;
     path.setAttribute('d', SIGIL_SVG_PATHS[selected]);
     path.setAttribute('stroke', sigil.accentHex);
+    const mobileFormula = this.mobileControls.querySelector('#m-equipped-sigil')!;
+    if (mobileFormula.textContent !== sigil.label) {
+      mobileFormula.textContent = sigil.label;
+      this.mobileControls.querySelector('#m-sigils')?.setAttribute('aria-label', `Choose a sigil. ${SIGIL_NAMES[selected]} equipped.`);
+    }
     const help = this.sigilPicker.querySelector('#sigil-picker-help')!;
     const instructions = recommended
       ? 'Guided Math equips the matching sigil for this boss.'
@@ -2153,6 +2206,10 @@ export class GameUI {
     progression: ProgressionState,
     onSelect: (choice: DialogueChoice) => void,
   ): void {
+    if (!this.isDialogueOpen) {
+      const focused = document.activeElement;
+      this.dialogueOpener = focused instanceof HTMLElement && this.root.contains(focused) ? focused : null;
+    }
     this.dialoguePortrait.innerHTML = folioPortrait(node.speakerRole);
     this.dialoguePortrait.setAttribute('data-role', node.speakerRole);
     this.dialogueSpeakerName.textContent = node.speakerName;
@@ -2184,10 +2241,15 @@ export class GameUI {
 
     this.dialogueCard.classList.remove('hidden');
     this.hideInteractPrompt();
+    const first = this.dialogueChoices.querySelector('button') ?? this.dialogueCard.querySelector<HTMLButtonElement>('#dialogue-close');
+    first?.focus({ preventScroll: true });
   }
 
   public closeDialogue(): void {
+    if (!this.isDialogueOpen) return;
     this.dialogueCard.classList.add('hidden');
+    this.dialogueOpener?.focus({ preventScroll: true });
+    this.dialogueOpener = null;
   }
 
   public updateMinimap(

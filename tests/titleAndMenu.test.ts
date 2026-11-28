@@ -425,17 +425,12 @@ describe('GameUI Title Screen Sidebar & In-Sidebar Settings Switch', () => {
     expect(ui.getTitleView()).toBe('main');
     expect(ui.isTitleSettingsOpen()).toBe(false);
 
-    // Header, logo, crest, subtitle
+    // Wordmark and help entry point
     const titleMain = root.querySelector('.title-main');
     expect(titleMain).not.toBeNull();
     expect(titleMain!.textContent).toContain('ASHEN TANGENT');
 
-    const titleCrest = root.querySelector('.title-crest');
-    expect(titleCrest!.textContent).toBe('SUNLIT VALLEY');
-
-    const controlsCheat = root.querySelector('.controls-cheat');
-    expect(controlsCheat).not.toBeNull();
-    expect(controlsCheat!.textContent).toContain('WASD Move');
+    expect(root.querySelector('#btn-title-controls')!.textContent).toContain('Controls');
 
     // Quick Waypoints
     expect(root.querySelector('#start-witch-btn')).not.toBeNull();
@@ -739,12 +734,14 @@ describe('GameUI Title Screen Sidebar & In-Sidebar Settings Switch', () => {
     expect(close).toHaveBeenCalledOnce();
   });
 
-  it('syncSettings updates currentSettings and re-renders active pills in title settings view', () => {
+  it('syncSettings updates title controls in place to preserve focus and slider drag', () => {
     const ui = new GameUI(root as any, handlers, DEFAULT_SETTINGS);
     ui.openTitleSettings();
 
     // Verify initial preset pill is high (default)
     expect(root.querySelector('[data-sidebar-preset="high"]')!.classList.contains('active')).toBe(true);
+    const slider = root.querySelector('#sidebar-opt-sens');
+    const ultra = root.querySelector('[data-sidebar-preset="ultra"]');
 
     // Synchronize settings from outside (e.g. engine or in-game pause)
     ui.syncSettings({
@@ -757,7 +754,9 @@ describe('GameUI Title Screen Sidebar & In-Sidebar Settings Switch', () => {
       sensitivity: 1.9,
     });
 
-    expect(root.querySelector('[data-sidebar-preset="ultra"]')!.classList.contains('active')).toBe(true);
+    expect(root.querySelector('[data-sidebar-preset="ultra"]')).toBe(ultra);
+    expect(ultra!.getAttribute('aria-pressed')).toBe('true');
+    expect(root.querySelector('#sidebar-opt-sens')).toBe(slider);
     expect(root.querySelector('[data-sidebar-fps="120"]')!.classList.contains('active')).toBe(true);
     expect(root.querySelector('[data-sidebar-ctrl="mobile"]')!.classList.contains('active')).toBe(true);
     expect(root.querySelector('#sidebar-opt-fps')!.classList.contains('active')).toBe(true);

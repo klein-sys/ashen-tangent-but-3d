@@ -127,6 +127,8 @@ class MockElement {
     this.dispatchEvent({ type: 'click', stopPropagation: () => {}, preventDefault: () => {} });
   }
 
+  focus(): void {}
+
   getContext(type: string): any {
     if (type === '2d') {
       return {
