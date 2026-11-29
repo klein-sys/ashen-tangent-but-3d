@@ -476,6 +476,7 @@ describe('GameUI Title Screen Sidebar & In-Sidebar Settings Switch', () => {
     expect(settingsModal.classList.contains('hidden')).toBe(false);
     expect(settingsModal.querySelector('.settings-sidebar')!.textContent).toContain('Sanctuary');
     expect(settingsModal.querySelector('#opt-close')!.textContent).toContain('Back to Title');
+    expect(settingsModal.querySelector('#opt-save')).toBeNull();
     expect(settingsModal.querySelector('#opt-quit-title')).toBeNull();
     expect(settingsModal.querySelector('[data-warp="hub"]')).toBeNull();
     settingsModal.querySelector('#tab-controls')!.click();
@@ -607,16 +608,35 @@ describe('GameUI Title Screen Sidebar & In-Sidebar Settings Switch', () => {
     expect(root.querySelector('.title-main')).not.toBeNull();
   });
 
-  it('supports in-game pause modal via openSettingsModal while keeping gameplay controls', () => {
+  it('keeps resume, save, and quit available in the sidebar across in-game menu tabs', () => {
     const ui = new GameUI(root as any, handlers, DEFAULT_SETTINGS);
     const settingsModal = root.querySelector('#settings-modal')!;
+    const save = vi.fn().mockReturnValueOnce(true).mockReturnValueOnce(false);
+    const quit = vi.fn();
+    handlers.onSaveProgress = save;
+    handlers.onQuitToTitle = quit;
 
     ui.openSettingsModal(DEFAULT_SETTINGS);
     expect(settingsModal.classList.contains('hidden')).toBe(false);
-    expect(settingsModal.querySelector('#opt-close')!.textContent).toBe('Resume Adventure');
-    expect(settingsModal.querySelector('#opt-quit-title')).not.toBeNull();
+    const sidebar = settingsModal.querySelector('.settings-sidebar')!;
+    expect(sidebar.querySelector('#opt-close')!.textContent).toContain('Resume Adventure');
+    settingsModal.querySelector('#tab-controls')!.click();
+    sidebar.querySelector('#opt-save')!.click();
+    expect(save).toHaveBeenCalledOnce();
+    expect(settingsModal.querySelector('#settings-save-status')!.textContent).toBe('Progress saved');
+    expect(settingsModal.classList.contains('hidden')).toBe(false);
+    expect(settingsModal.querySelector('#tab-controls')!.getAttribute('aria-selected')).toBe('true');
 
-    ui.closeSettingsModal();
+    settingsModal.querySelector('#tab-dev')!.click();
+    sidebar.querySelector('#opt-save')!.click();
+    expect(settingsModal.querySelector('#settings-save-status')!.textContent).toBe('Save failed');
+    sidebar.querySelector('#opt-close')!.click();
+    expect(handlers.onCloseSettings).toHaveBeenCalledOnce();
+    expect(settingsModal.classList.contains('hidden')).toBe(true);
+
+    ui.openSettingsModal(DEFAULT_SETTINGS, undefined, undefined, false, undefined, 'dev');
+    settingsModal.querySelector('.settings-sidebar')!.querySelector('#opt-quit-title')!.click();
+    expect(quit).toHaveBeenCalledOnce();
     expect(settingsModal.classList.contains('hidden')).toBe(true);
   });
 

@@ -228,14 +228,16 @@ export function recordBossDefeat(state: ProgressionState, bossId: string, xpRewa
   addXp(state, xpReward);
 }
 
-export function saveProgression(state: ProgressionState): void {
+export function saveProgression(state: ProgressionState): boolean {
   try {
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      return true;
     }
   } catch (e) {
     console.warn('[Progression] Failed to save to localStorage:', e);
   }
+  return false;
 }
 
 export function loadProgression(): ProgressionState {

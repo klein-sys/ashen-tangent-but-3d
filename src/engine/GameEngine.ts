@@ -489,10 +489,7 @@ export class GameEngine {
           this.beginGameplay();
         }
       },
-      onSaveProgress: () => {
-        saveProgression(this.progression);
-        this.ui.showToast('★ PROGRESS SAVED TO ASTRAL ARCHIVES');
-      },
+      onSaveProgress: () => saveProgression(this.progression),
       onReturnToTown: () => {
         this.warpToLandmark('hub');
         this.paused = false;

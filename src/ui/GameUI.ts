@@ -83,7 +83,7 @@ export interface UIHandlers {
   onCloseSettings: () => void;
   onInteract?: () => void;
   onCloseDialogue?: () => void;
-  onSaveProgress?: () => void;
+  onSaveProgress?: () => boolean;
   onReturnToTown?: () => void;
   onQuitToTitle?: () => void;
   onOpenAtlas?: () => void;
@@ -1172,11 +1172,23 @@ export class GameUI {
                 ${folioIcon(icon)}<span>${label}</span>
               </button>`).join('')}
           </div>
+          ${fromTitle ? '' : `<div class="settings-sidebar-actions" role="group" aria-label="Adventure actions">
+            <button type="button" id="opt-close" class="settings-action settings-action-resume">
+              ${folioIcon('arrow')}<span>Resume Adventure</span>
+            </button>
+            <button type="button" id="opt-save" class="settings-action">
+              ${folioIcon('save')}<span>Save Progress</span>
+            </button>
+            <button type="button" id="opt-quit-title" class="settings-action">
+              ${folioIcon('exit')}<span>Quit to Title Screen</span>
+            </button>
+            <p id="settings-save-status" role="status"></p>
+          </div>`}
         </aside>
         <div class="settings-main">
           <header class="settings-header">
             <h2 id="settings-section-title">${activeSection.label}</h2>
-            <button id="opt-close" class="adv-btn">${fromTitle ? 'Back to Title' : 'Resume Adventure'}</button>
+            ${fromTitle ? '<button type="button" id="opt-close" class="adv-btn">Back to Title</button>' : ''}
           </header>
           <div class="settings-scroll">
 
@@ -1268,14 +1280,8 @@ export class GameUI {
             <button id="opt-fullscreen" class="adv-btn pause-btn">
               <span class="btn-icon">${folioIcon('expand')}</span> Toggle Fullscreen Mode
             </button>
-            <button id="opt-save" class="adv-btn pause-btn">
-              <span class="btn-icon">${folioIcon('save')}</span> Save Progress
-            </button>
             <button id="opt-town" class="adv-btn pause-btn">
               <span class="btn-icon">${folioIcon('town')}</span> Return to Solstice Haven
-            </button>
-            <button id="opt-quit-title" class="adv-btn danger pause-btn">
-              <span class="btn-icon">${folioIcon('exit')}</span> Quit to Title Screen
             </button>
           </div>
 
@@ -1571,7 +1577,8 @@ export class GameUI {
     });
 
     this.settingsModal.querySelector('#opt-save')?.addEventListener('click', () => {
-      this.handlers.onSaveProgress?.();
+      const saved = this.handlers.onSaveProgress?.();
+      this.settingsModal.querySelector('#settings-save-status')!.textContent = saved ? 'Progress saved' : 'Save failed';
     });
 
     this.settingsModal.querySelector('#opt-town')?.addEventListener('click', () => {
