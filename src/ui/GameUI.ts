@@ -254,7 +254,7 @@ export class GameUI {
       </div>
 
       <div id="combat-toast" class="combat-toast"></div>
-      <div id="pointer-hint" class="pointer-hint hidden">Click world to look · Esc for Menu</div>
+      <div id="pointer-hint" class="pointer-hint hidden"></div>
 
       <!-- Boss Encounter: Slender Centered Boss HP Bar + Single-Line Math Ribbon -->
       <div id="boss-hud" class="boss-hud hidden">
@@ -1030,7 +1030,12 @@ export class GameUI {
     this.mobileControls.classList.toggle('hidden', !visible);
   }
 
-  public setPointerHintVisible(visible: boolean): void {
+  public setPointerHintVisible(visible: boolean, dragLook = false): void {
+    if (visible) {
+      this.pointerHint.textContent = dragLook
+        ? 'Drag to look · I J K L also turn the camera'
+        : 'Click the world to capture the mouse · Esc releases it';
+    }
     this.pointerHint.classList.toggle('hidden', !visible);
   }
 
@@ -1263,9 +1268,9 @@ export class GameUI {
     this.settingsModal.innerHTML = `
       <div class="adventure-modal settings-card pause-modal" role="dialog" aria-modal="true" aria-label="${player ? 'Pause menu' : 'Controls'}">
         <div class="modal-tabs">
-          <button id="tab-gameplay" class="tab-btn ${activeTab === 'gameplay' ? 'active' : ''}">${folioIcon('book')} Sanctuary</button>
-          <button id="tab-controls" class="tab-btn ${activeTab === 'controls' ? 'active' : ''}">${folioIcon('compass')} Controls</button>
-          <button id="tab-dev" class="tab-btn ${activeTab === 'dev' ? 'active' : ''}">${folioIcon('star')} Math 101 & Dev</button>
+          <button id="tab-gameplay" class="tab-btn ${activeTab === 'gameplay' ? 'active' : ''}" aria-pressed="${activeTab === 'gameplay'}">Sanctuary</button>
+          <button id="tab-controls" class="tab-btn ${activeTab === 'controls' ? 'active' : ''}" aria-pressed="${activeTab === 'controls'}">Controls</button>
+          <button id="tab-dev" class="tab-btn ${activeTab === 'dev' ? 'active' : ''}" aria-pressed="${activeTab === 'dev'}">Math &amp; Debug</button>
         </div>
 
         <div id="tab-body-gameplay" class="tab-body ${activeTab === 'gameplay' ? '' : 'hidden'}">
@@ -1464,6 +1469,10 @@ export class GameUI {
                   <span class="entry-desc">Sprint (Consumes Stamina)</span>
                 </div>
                 <div class="control-entry">
+                  <div class="key-badges"><span class="kbd">I J K L</span></div>
+                  <span class="entry-desc">Turn the camera. If mouse capture is blocked, drag the world to look.</span>
+                </div>
+                <div class="control-entry">
                   <div class="key-badges"><span class="kbd">Space</span></div>
                   <span class="entry-desc">Jump & Vault</span>
                 </div>
@@ -1573,32 +1582,32 @@ export class GameUI {
         </div>
 
         <div id="tab-body-dev" class="tab-body ${activeTab === 'dev' ? '' : 'hidden'}">
-          <div class="settings-group">
-            <label class="setting-label">Class Presentation Overlay</label>
-            <button id="dev-worked" class="adv-btn primary" style="width:100%;">Practice Derivatives</button>
-          </div>
+          <section class="math-practice-row">
+            <div><h2>Practice derivatives</h2><p>Work through the six trigonometric rules.</p></div>
+            <button id="dev-worked" class="adv-btn primary">Open practice ${folioIcon('arrow')}</button>
+          </section>
 
-          <div class="settings-group">
-            <label class="setting-label">Live Calculus Toggles</label>
-            <div class="btn-grid-4">
-              <button id="dev-god" class="adv-btn sm ${player?.godMode ? 'active' : ''}">God Mode</button>
-              <button id="dev-stam" class="adv-btn sm ${player?.infiniteStamina ? 'active' : ''}">Inf Stamina</button>
-              <button id="dev-freeze" class="adv-btn sm ${freezeTheta ? 'active' : ''}">Freeze θ</button>
-              <button id="dev-stagger" class="adv-btn sm">Stagger Boss</button>
+          <section class="math-debug-tools">
+            <h2>Encounter tools</h2>
+            <div class="debug-control-grid">
+              <button id="dev-god" class="adv-btn" aria-pressed="${!!player?.godMode}">God mode <span>${player?.godMode ? 'On' : 'Off'}</span></button>
+              <button id="dev-stam" class="adv-btn" aria-pressed="${!!player?.infiniteStamina}">Infinite stamina <span>${player?.infiniteStamina ? 'On' : 'Off'}</span></button>
+              <button id="dev-freeze" class="adv-btn" aria-pressed="${!!freezeTheta}">Freeze θ <span>${freezeTheta ? 'On' : 'Off'}</span></button>
+              <button id="dev-stagger" class="adv-btn" ${boss ? '' : 'disabled'}>Stagger boss ${folioIcon('target')}</button>
             </div>
-          </div>
+          </section>
 
           ${
             telemetry
               ? `
-            <div class="telemetry-box">
-              <div>FPS: ${telemetry.fps.toFixed(0)}</div>
-              <div>Frame: ${telemetry.frameMs.toFixed(1)}ms</div>
-              <div>Draw Calls: ${telemetry.drawCalls}</div>
-              <div>Triangles: ${telemetry.triangles}</div>
-              <div>Boss: ${boss ? boss.id : 'none'}</div>
-              <div>θ: ${boss ? formatThetaPi(boss.theta) : '0'}</div>
-            </div>
+            <dl class="telemetry-box" aria-label="Render and encounter telemetry">
+              <div><dt>Frame rate</dt><dd>${telemetry.fps.toFixed(0)} FPS</dd></div>
+              <div><dt>Frame time</dt><dd>${telemetry.frameMs.toFixed(1)} ms</dd></div>
+              <div><dt>Draw calls</dt><dd>${telemetry.drawCalls}</dd></div>
+              <div><dt>Triangles</dt><dd>${telemetry.triangles}</dd></div>
+              <div><dt>Guardian</dt><dd>${boss ? BOSS_CONFIGS[boss.id].name : 'None'}</dd></div>
+              <div><dt>Angle θ</dt><dd>${boss ? formatThetaPi(boss.theta).split(' ')[0] : '—'}</dd></div>
+            </dl>
           `
               : ''
           }
@@ -1634,6 +1643,9 @@ export class GameUI {
       tabGameplay.classList.toggle('active', t === 'gameplay');
       tabControls.classList.toggle('active', t === 'controls');
       tabDev.classList.toggle('active', t === 'dev');
+      tabGameplay.setAttribute('aria-pressed', String(t === 'gameplay'));
+      tabControls.setAttribute('aria-pressed', String(t === 'controls'));
+      tabDev.setAttribute('aria-pressed', String(t === 'dev'));
       bodyGameplay.classList.toggle('hidden', t !== 'gameplay');
       bodyControls.classList.toggle('hidden', t !== 'controls');
       bodyDev.classList.toggle('hidden', t !== 'dev');
@@ -1735,9 +1747,18 @@ export class GameUI {
     this.settingsModal.querySelector('#dev-worked')?.addEventListener('click', () => {
       this.handlers.onOpenWorkedExample();
     });
-    this.settingsModal.querySelector('#dev-god')?.addEventListener('click', () => this.handlers.onToggleGodMode());
-    this.settingsModal.querySelector('#dev-stam')?.addEventListener('click', () => this.handlers.onToggleInfiniteStamina());
-    this.settingsModal.querySelector('#dev-freeze')?.addEventListener('click', () => this.handlers.onToggleFreezeTheta());
+    const bindDebugToggle = (id: string, toggle: () => void) => {
+      const button = this.settingsModal.querySelector(id);
+      button?.addEventListener('click', () => {
+        toggle();
+        const enabled = button.getAttribute('aria-pressed') !== 'true';
+        button.setAttribute('aria-pressed', String(enabled));
+        button.querySelector('span')!.textContent = enabled ? 'On' : 'Off';
+      });
+    };
+    bindDebugToggle('#dev-god', this.handlers.onToggleGodMode);
+    bindDebugToggle('#dev-stam', this.handlers.onToggleInfiniteStamina);
+    bindDebugToggle('#dev-freeze', this.handlers.onToggleFreezeTheta);
     this.settingsModal.querySelector('#dev-stagger')?.addEventListener('click', () => this.handlers.onForceStagger());
 
     this.settingsModal.querySelector('#opt-close')!.addEventListener('click', () => {

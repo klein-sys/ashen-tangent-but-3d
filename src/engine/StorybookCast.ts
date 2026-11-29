@@ -120,12 +120,16 @@ export function createStorybookPlayer(assets: StorybookAssets) {
   });
   bladePivot.add(sword);
   const medallion = new THREE.Group();
-  medallion.position.set(0,1.33,-.265);
-  const wheel = craft(new THREE.TorusGeometry(.36,.031,6,8),0xc3964f);
-  const needle = new THREE.Mesh(new THREE.OctahedronGeometry(.135), forgeLight);
+  medallion.name = 'spellblade-back-sigil';
+  medallion.position.set(0, .067, -.151);
+  medallion.rotation.y = Math.PI;
+  const wheel = craft(new THREE.TorusGeometry(.077, .009, 5, 8), 0xc3964f);
+  const needle = new THREE.Mesh(new THREE.OctahedronGeometry(.031), forgeLight);
   needle.scale.set(.72,1.8,.35);
-  medallion.add(wheel, needle);
-  bodyMeshGroup.add(medallion);
+  needle.position.z = .012;
+  const backing = craft(new THREE.CircleGeometry(.078, 8), 0x263b58);
+  medallion.add(backing, wheel, needle);
+  figure.anatomy.getObjectByName('torso')?.add(medallion);
 
   const firstPersonBlade = new THREE.Group();
   firstPersonBlade.name = 'sunlit-first-person-gear';

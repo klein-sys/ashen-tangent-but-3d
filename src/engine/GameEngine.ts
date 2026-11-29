@@ -429,8 +429,6 @@ export class GameEngine {
         }
         if (this.ui.isAtlasOpen()) {
           this.ui.closeAtlas();
-          this.input.setUiBlocked(!this.started);
-          this.input.setPointerLockAllowed(this.started);
           return;
         }
         if (this.ui.isWorkedExampleOpen()) {
@@ -462,10 +460,8 @@ export class GameEngine {
       onFirstUserGesture: () => {
         if (!this.opening.active) this.audio.unlock();
       },
-      onPointerLockChange: (locked) => {
-        this.ui.setPointerHintVisible(
-          this.started && !this.paused && !this.ui.isModalOpen() && !this.isMobileUiActive() && !locked,
-        );
+      onCameraInputChange: () => {
+        this.syncControlVisibility();
       },
     });
 
@@ -598,12 +594,9 @@ export class GameEngine {
       onOpenAtlas: () => {
         this.input.setUiBlocked(true);
         this.input.setPointerLockAllowed(false);
-        this.input.exitPointerLock();
+        this.syncCameraHint();
       },
-      onCloseAtlas: () => {
-        this.input.setUiBlocked(!this.started);
-        this.input.setPointerLockAllowed(this.started);
-      },
+      onCloseAtlas: () => this.restoreGameplayInput(),
     }, this.settings);
 
     this.input.setUiBlocked(true);
@@ -644,7 +637,7 @@ export class GameEngine {
       this.ui.closeSettingsModal();
       this.input.setUiBlocked(false);
       this.input.setPointerLockAllowed(true);
-      this.ui.setPointerHintVisible(!this.isMobileUiActive() && !this.input.isPointerLocked());
+      this.syncCameraHint();
     }
   }
 
@@ -683,6 +676,15 @@ export class GameEngine {
 
   private syncControlVisibility(): void {
     this.ui.setMobileControlsVisible(this.started && this.isMobileUiActive());
+    this.syncCameraHint();
+  }
+
+  private syncCameraHint(): void {
+    this.ui.setPointerHintVisible(
+      this.started && !this.paused && !this.dialogueRunner.isOpen && !this.ui.isModalOpen() &&
+        !this.isMobileUiActive() && !this.input.isPointerLocked(),
+      this.input.usesDragLook,
+    );
   }
 
   private beginGameplay(): void {
@@ -707,12 +709,7 @@ export class GameEngine {
     if (this.ui.isRestorationOpen()) return;
     if (this.ui.isAtlasOpen()) {
       this.ui.closeAtlas();
-      this.input.setUiBlocked(!this.started);
-      this.input.setPointerLockAllowed(this.started);
     } else {
-      this.input.exitPointerLock();
-      this.input.setUiBlocked(true);
-      this.input.setPointerLockAllowed(false);
       this.ui.openAtlas(this.playerPos, this.playerYaw, this.progression);
     }
   }
@@ -721,7 +718,7 @@ export class GameEngine {
     const available = this.started && !this.paused && !this.ui.isModalOpen();
     this.input.setUiBlocked(!available);
     this.input.setPointerLockAllowed(available);
-    this.ui.setPointerHintVisible(available && !this.isMobileUiActive() && !this.input.isPointerLocked());
+    this.syncCameraHint();
   }
 
   private recommendedSigil(): DerivativeSigilId | null {
@@ -1140,12 +1137,13 @@ export class GameEngine {
 
     const dt = realDt * this.timeScale;
     this.totalTime += dt;
-    const nowSec = performance.now() / 1000;
+    // A slow frame must still get a chance to consume inputs received since the last one.
+    const nowSec = this.lastFrameTimestamp / 1000 - THREE.MathUtils.clamp(realDt - .05, 0, .5);
 
     const isDialogueActive = this.dialogueRunner.isOpen;
 
     // Camera Look: screen is completely frozen during NPC dialogue and pause so camera doesn't rotate
-    const look = this.input.consumeLookDelta();
+    const look = this.input.consumeLookDelta(realDt);
     if (!isDialogueActive && !this.paused) {
       this.cameraCtrl.applyLookDelta(look.dx, look.dy, this.settings.sensitivity);
     }
@@ -1850,7 +1848,7 @@ export class GameEngine {
     }
     this.ui.closeDialogue();
     this.input.setPointerLockAllowed(true);
-    this.ui.setPointerHintVisible(!this.isMobileUiActive() && !this.input.isPointerLocked());
+    this.syncCameraHint();
   }
 
   private handleInteract(): void {

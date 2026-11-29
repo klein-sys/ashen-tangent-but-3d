@@ -30,6 +30,8 @@ Rather than an unrelated quiz popup, all **six basic trigonometric derivatives**
 - **Desktop & Mobile Web Controls**:
   - **Desktop**: `WASD` Move · Mouse Look · `LMB` Strike · `RMB`/`E` Cast · `1–6` / Scroll Select Sigil · `Q` Open Sigils · `G` Equip Match (Guided math) · `Space` Jump · `Ctrl`/`C` Dodge · `R` Heal · `F` Interact · `Esc` Menu.
   - **Mobile**: Left thumbstick to move · Right-side drag to look · Tap Sigils, Equip, and Cast.
+
+  - **Mouse capture unavailable**: Drag the game view to look, or turn the camera with `I` / `J` / `K` / `L`. A click without dragging still strikes.
 - **Graphics & FPS Controls**: `Low` / `Medium` / `High` / `Ultra` presets and `30` / `60` / `120` / `Unlimited` FPS caps persisted to `localStorage`.
 - **Dev & MATH 101 Class Demo Drawer (`DEV` / `F9`)**: Boss warp, God Mode, Infinite Stamina, Freeze $\theta$, live telemetry ($f(\theta)$, exact vs. numeric $f'(\theta)$, FPS, draw calls), and a **Worked Example Presentation Overlay**.
 

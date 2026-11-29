@@ -8,7 +8,7 @@ export interface InputCallbacks {
   onTogglePause: () => void;
   onToggleMap?: () => void;
   onFirstUserGesture: () => void;
-  onPointerLockChange?: (locked: boolean) => void;
+  onCameraInputChange?: () => void;
 }
 
 export class InputManager {
@@ -22,28 +22,27 @@ export class InputManager {
   private touchMoveX = 0;
   private touchMoveY = 0;
   private sigilIndex = 0;
-  private isDraggingMouse = false;
-  private lastMouseX = 0;
-  private lastMouseY = 0;
+  private mouseDrag: { id: number; x: number; y: number; moved: boolean; canStrike: boolean } | null = null;
   private lookTouchId: number | null = null;
   private lastLookTouchX = 0;
   private lastLookTouchY = 0;
   private readonly canvas: HTMLCanvasElement;
   private uiBlocked = false;
   private pointerLockAllowed = true;
+  private pointerLockFailed = false;
+  private pointerLockTimeout: number | undefined;
 
   constructor(canvas: HTMLCanvasElement, callbacks: InputCallbacks) {
     this.canvas = canvas;
     this.callbacks = callbacks;
-    this.isTouchDevice =
-      typeof window !== 'undefined' &&
-      ('ontouchstart' in window || navigator.maxTouchPoints > 0 || window.innerWidth <= 840);
+    this.isTouchDevice = navigator.maxTouchPoints > 0 && !window.matchMedia('(any-pointer: fine)').matches;
     this.bindEvents();
   }
 
   public setPointerLockAllowed(allowed: boolean): void {
     this.pointerLockAllowed = allowed;
     if (!allowed) {
+      this.cancelMouseDrag();
       this.exitPointerLock();
     }
   }
@@ -62,19 +61,33 @@ export class InputManager {
     }
   }
 
-  public requestPointerLockSafe(): void {
-    if (!this.pointerLockAllowed || this.uiBlocked || this.isTouchDevice) return;
-    if (this.isPointerLocked()) return;
+  public get usesDragLook(): boolean {
+    return this.pointerLockFailed || !this.canvas.requestPointerLock;
+  }
+
+  private failPointerLock(): void {
+    if (this.pointerLockTimeout === undefined) return;
+    window.clearTimeout(this.pointerLockTimeout);
+    this.pointerLockTimeout = undefined;
+    this.pointerLockFailed = true;
+    this.callbacks.onCameraInputChange?.();
+  }
+
+  private requestPointerLock(): void {
+    if (this.usesDragLook || this.pointerLockTimeout !== undefined) return;
+    this.pointerLockTimeout = window.setTimeout(() => this.failPointerLock(), 1500);
     try {
-      const maybePromise = this.canvas.requestPointerLock?.() as unknown as Promise<void> | undefined;
-      if (maybePromise && typeof maybePromise.catch === 'function') {
-        maybePromise.catch(() => {
-          // Pointer lock denied or unavailable; fallback drag remains harmless
-        });
-      }
+      void this.canvas.requestPointerLock()?.catch(() => this.failPointerLock());
     } catch {
-      // Ignore pointer lock rejection
+      this.failPointerLock();
     }
+  }
+
+  private cancelMouseDrag(): void {
+    const drag = this.mouseDrag;
+    this.mouseDrag = null;
+    this.canvas.classList.remove('dragging-camera');
+    if (drag && this.canvas.hasPointerCapture(drag.id)) this.canvas.releasePointerCapture(drag.id);
   }
 
   public setUiBlocked(blocked: boolean): void {
@@ -84,7 +97,10 @@ export class InputManager {
       this.buffer.clear();
       this.touchMoveX = 0;
       this.touchMoveY = 0;
-      this.isDraggingMouse = false;
+      this.cancelMouseDrag();
+      this.lookTouchId = null;
+      this.lookDeltaX = 0;
+      this.lookDeltaY = 0;
       this.exitPointerLock();
     }
   }
@@ -128,8 +144,13 @@ export class InputManager {
     return { x, y };
   }
 
-  public consumeLookDelta(): { dx: number; dy: number } {
-    const out = { dx: this.lookDeltaX, dy: this.lookDeltaY };
+  public consumeLookDelta(dt = 0): { dx: number; dy: number } {
+    const keyboard = (axis: string, opposite: string) => Number(this.keys.has(axis)) - Number(this.keys.has(opposite));
+    const step = this.uiBlocked ? 0 : dt * 610;
+    const out = {
+      dx: this.lookDeltaX + keyboard('KeyL', 'KeyJ') * step,
+      dy: this.lookDeltaY + keyboard('KeyK', 'KeyI') * step,
+    };
     this.lookDeltaX = 0;
     this.lookDeltaY = 0;
     return out;
@@ -201,14 +222,31 @@ export class InputManager {
       this.keys.delete(e.code);
     });
 
-    document.addEventListener('pointerlockchange', () => {
-      this.isDraggingMouse = false;
-      this.callbacks.onPointerLockChange?.(this.isPointerLocked());
+    window.addEventListener('blur', () => {
+      this.keys.clear();
+      this.buffer.clear();
+      this.lookDeltaX = 0;
+      this.lookDeltaY = 0;
+      this.cancelMouseDrag();
     });
 
-    this.canvas.addEventListener('mousedown', (e) => {
+    document.addEventListener('pointerlockchange', () => {
+      window.clearTimeout(this.pointerLockTimeout);
+      this.pointerLockTimeout = undefined;
+      this.cancelMouseDrag();
+      if (this.isPointerLocked() && (!this.pointerLockAllowed || this.uiBlocked)) this.exitPointerLock();
+      this.callbacks.onCameraInputChange?.();
+    });
+    document.addEventListener('pointerlockerror', () => this.failPointerLock());
+
+    this.canvas.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'mouse') return;
       this.callbacks.onFirstUserGesture();
-      if (this.uiBlocked) return;
+      if (this.isTouchDevice) {
+        this.isTouchDevice = false;
+        this.callbacks.onCameraInputChange?.();
+      }
+      if (this.uiBlocked || !this.pointerLockAllowed) return;
 
       if (this.isPointerLocked()) {
         if (e.button === 0) {
@@ -219,39 +257,41 @@ export class InputManager {
         return;
       }
 
-      // First click on unlocked desktop canvas acquires Pointer Lock cleanly without misfiring an attack
-      if (this.pointerLockAllowed && !this.isTouchDevice && e.button === 0) {
-        this.isDraggingMouse = true;
-        this.lastMouseX = e.clientX;
-        this.lastMouseY = e.clientY;
-        this.requestPointerLockSafe();
-        return;
-      }
-
       if (e.button === 0) {
-        this.isDraggingMouse = true;
-        this.lastMouseX = e.clientX;
-        this.lastMouseY = e.clientY;
+        this.mouseDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, canStrike: this.usesDragLook };
+        this.canvas.setPointerCapture(e.pointerId);
+        this.requestPointerLock();
       } else if (e.button === 2) {
         this.buffer.press('castSigil', this.nowSec());
       }
     });
 
-    window.addEventListener('mouseup', (e) => {
-      if (e.button === 0) this.isDraggingMouse = false;
+    this.canvas.addEventListener('pointerup', (e) => {
+      const drag = this.mouseDrag;
+      if (!drag || drag.id !== e.pointerId || e.button !== 0) return;
+      this.cancelMouseDrag();
+      if (!this.uiBlocked && drag.canStrike && !drag.moved) this.buffer.press('attack', this.nowSec());
+    });
+    this.canvas.addEventListener('lostpointercapture', (e) => {
+      if (e.pointerId === this.mouseDrag?.id) this.cancelMouseDrag();
     });
 
     window.addEventListener('mousemove', (e) => {
-      if (this.uiBlocked) return;
-      if (this.isPointerLocked()) {
-        this.lookDeltaX += e.movementX;
-        this.lookDeltaY += e.movementY;
-      } else if (this.isDraggingMouse) {
-        this.lookDeltaX += e.clientX - this.lastMouseX;
-        this.lookDeltaY += e.clientY - this.lastMouseY;
-        this.lastMouseX = e.clientX;
-        this.lastMouseY = e.clientY;
-      }
+      if (this.uiBlocked || !this.isPointerLocked()) return;
+      this.lookDeltaX += e.movementX;
+      this.lookDeltaY += e.movementY;
+    });
+    this.canvas.addEventListener('pointermove', (e) => {
+      const drag = this.mouseDrag;
+      if (this.uiBlocked || this.isPointerLocked() || !drag || drag.id !== e.pointerId) return;
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+      if (!drag.moved) this.canvas.classList.add('dragging-camera');
+      drag.moved = true;
+      this.lookDeltaX += dx;
+      this.lookDeltaY += dy;
+      drag.x = e.clientX;
+      drag.y = e.clientY;
     });
 
     this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -272,7 +312,10 @@ export class InputManager {
       'touchstart',
       (e) => {
         this.callbacks.onFirstUserGesture();
-        this.isTouchDevice = true;
+        if (!this.isTouchDevice) {
+          this.isTouchDevice = true;
+          this.callbacks.onCameraInputChange?.();
+        }
         if (this.uiBlocked) return;
         for (const t of Array.from(e.changedTouches)) {
           if (this.lookTouchId === null) {
