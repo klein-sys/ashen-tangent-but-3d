@@ -386,8 +386,7 @@
   bottom: max(26px, env(safe-area-inset-bottom));
   max-height: min(74dvh, 620px);
   width: min(720px, 94vw);
-  overflow-y: auto;
-  touch-action: pan-y;
+  overflow: hidden;
   border: 1px solid var(--folio-rule);
   border-radius: 12px;
   background: var(--folio-paper);
@@ -396,8 +395,17 @@
 }
 .dialogue-top {
   display: grid;
+  flex: none;
   grid-template-columns: auto minmax(0, 1fr) auto auto;
   border-color: var(--folio-rule);
+}
+.dialogue-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: 3px;
+  margin: -3px;
 }
 .dialogue-close { width: 44px; height: 44px; padding: 0; }
 .dialogue-astral-vitals { gap: 4px 10px; flex-wrap: wrap; }
@@ -418,7 +426,8 @@
 .dialogue-portrait[data-role='scout'] { background: #bad4bf; }
 .folio-portrait { width: 100%; height: 100%; }
 .dialogue-speaker-name { font: 700 clamp(19px, 3vw, 25px) / 1 var(--font-serif); color: var(--folio-cobalt); }
-.dialogue-body { font: 500 clamp(15px, 2.45vw, 18px) / 1.43 var(--font-sans); }
+.dialogue-body { min-height: 0; font: 500 clamp(15px, 2.45vw, 18px) / 1.43 var(--font-sans); }
+.dialogue-choices:not(:empty) { margin-top: 10px; }
 .dialogue-choice-btn, .satchel-item, .sigil-choice {
   background: var(--folio-sheet);
   border-color: #baa37e;
@@ -813,12 +822,89 @@
   .atlas-detail-card { flex-wrap: wrap; align-items: start; }
   .detail-name { font-size: 20px; }
   .detail-crest { display: none; }
-  .dialogue-card { bottom: max(10px, env(safe-area-inset-bottom)); padding: 12px; gap: 9px; }
-  .dialogue-portrait { width: 47px; height: 47px; }
-  .dialogue-top { grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 8px; }
-  .dialogue-astral-vitals { grid-column: 2 / -1; grid-row: 2; }
-  .dialogue-close { grid-column: 3; grid-row: 1; }
   .sigil-choice { grid-template-columns: 31px minmax(0, 1fr); gap: 2px 5px; padding: 6px; }
+}
+
+@media (pointer: coarse), (max-width: 640px), (max-height: 540px) {
+  .dialogue-card {
+    --dialogue-edge: max(10px, env(safe-area-inset-left), env(safe-area-inset-right));
+    bottom: max(10px, env(safe-area-inset-bottom));
+    width: min(440px, calc(100vw - var(--dialogue-edge) * 2));
+    max-height: 46dvh;
+    border-radius: 4px;
+    padding: 8px 10px;
+    gap: 7px;
+  }
+  .dialogue-top { grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 8px; padding-bottom: 5px; }
+  .dialogue-portrait { width: 36px; height: 36px; align-self: start; }
+  .dialogue-speaker-name { font-size: 18px; }
+  .dialogue-speaker-title { font-size: 11px; line-height: 1.2; }
+  .dialogue-astral-vitals { grid-column: 2; grid-row: 2; font-size: 10px; }
+  .dialogue-close { grid-column: 3; grid-row: 1 / span 2; align-self: start; }
+  .dialogue-body { font-size: 14px; line-height: 1.38; overflow-wrap: anywhere; }
+  .dialogue-choice-btn { gap: 8px; padding: 6px 9px; font-size: 13px; line-height: 1.25; }
+  .dialogue-choices { gap: 4px; }
+  #ui-root:has(.dialogue-card:not(.hidden)) .mobile-controls { visibility: hidden; }
+
+  .boss-hud {
+    --boss-edge: max(8px, env(safe-area-inset-left), env(safe-area-inset-right));
+    left: var(--boss-edge);
+    right: var(--boss-edge);
+    max-width: 365px;
+    margin-inline: auto;
+    padding: 4px 7px;
+  }
+  .boss-top-row { column-gap: 8px; margin-bottom: 3px; }
+  .boss-identity { gap: 4px; }
+  .boss-identity .folio-icon { width: 13px; height: 13px; }
+  .boss-name-label { font-size: 11px; letter-spacing: 0; }
+  .boss-status-label { font-size: 10px; }
+  .boss-bar-shell { height: 6px; }
+  .equation-ribbon, .guided-sigil {
+    justify-content: center;
+    column-gap: 8px;
+    row-gap: 2px;
+    margin-top: 4px;
+    padding: 2px 5px;
+    max-width: 100%;
+    font-size: 11px;
+    line-height: 1.25;
+    box-shadow: none;
+  }
+  .guided-sigil { display: flex; flex-wrap: wrap; font-family: var(--font-sans); }
+  #guided-formula { font-size: inherit; }
+  #guided-equipped {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .equation-ribbon .eq-sep { display: none; }
+  .eq-tag { padding: 0 4px; }
+}
+
+@media (orientation: landscape) and (max-height: 540px) {
+  .dialogue-card { width: min(490px, 64vw); max-height: 48dvh; }
+  .dialogue-top { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+  .dialogue-astral-vitals { grid-column: 3; grid-row: 1; max-width: 102px; }
+  .dialogue-close { grid-column: 4; grid-row: 1; }
+  .boss-hud { top: max(73px, calc(env(safe-area-inset-top) + 68px)); }
+  .touch-joystick-zone { width: clamp(84px, 28dvh, 114px); height: clamp(84px, 28dvh, 114px); }
+  .touch-joystick-knob { width: 34px; height: 34px; margin: -17px 0 0 -17px; }
+  .knob-gem { width: 12px; height: 12px; }
+  .touch-combat-cluster { width: 158px; height: 154px; }
+  .touch-arc-btn.strike { width: 60px; height: 60px; right: 0; bottom: 0; }
+  .touch-arc-btn.strike .folio-icon { width: 18px; height: 18px; }
+  .touch-arc-btn.dash { width: 44px; height: 44px; right: 70px; bottom: 0; }
+  .touch-arc-btn.cast { width: 48px; height: 48px; right: 68px; bottom: 54px; }
+  .touch-arc-btn.jump { width: 44px; height: 44px; right: 0; bottom: 68px; }
+  .touch-arc-btn.lock { width: 44px; height: 44px; right: 46px; bottom: 107px; }
+  .mobile-utility-bar { gap: 6px; }
+  .m-util-btn { width: 44px; height: 44px; }
 }
 
 @media (max-width: 640px) and (orientation: portrait) {

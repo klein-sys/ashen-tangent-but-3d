@@ -378,8 +378,10 @@ export class GameUI {
           </div>
           <button id="dialogue-close" type="button" class="adv-btn dialogue-close" aria-label="Close conversation">${folioIcon('close')}</button>
         </div>
-        <div id="dialogue-body" class="dialogue-body"></div>
-        <div id="dialogue-choices" class="dialogue-choices"></div>
+        <div id="dialogue-scroll" class="dialogue-scroll">
+          <div id="dialogue-body" class="dialogue-body"></div>
+          <div id="dialogue-choices" class="dialogue-choices"></div>
+        </div>
       </div>
 
       <div id="sigil-picker" class="modal-backdrop hidden">
@@ -801,10 +803,9 @@ export class GameUI {
     const stick = this.root.querySelector('#touch-stick') as HTMLElement;
     const knob = this.root.querySelector('#touch-knob') as HTMLElement;
     let stickTouchId: number | null = null;
-    const maxRadius = 48;
-
     const updateKnob = (clientX: number, clientY: number) => {
       const rect = stick.getBoundingClientRect();
+      const maxRadius = Math.max(1, (Math.min(rect.width, rect.height) - knob.offsetWidth) / 2);
       const cx = rect.left + rect.width / 2;
       const cy = rect.top + rect.height / 2;
       let dx = clientX - cx;
@@ -2166,8 +2167,8 @@ export class GameUI {
 
     this.dialogueCard.classList.remove('hidden');
     this.hideInteractPrompt();
-    const first = this.dialogueChoices.querySelector('button') ?? this.dialogueCard.querySelector<HTMLButtonElement>('#dialogue-close');
-    first?.focus({ preventScroll: true });
+    this.dialogueCard.querySelector<HTMLElement>('#dialogue-scroll')!.scrollTop = 0;
+    this.dialogueCard.querySelector<HTMLButtonElement>('#dialogue-close')?.focus({ preventScroll: true });
   }
 
   public closeDialogue(): void {
