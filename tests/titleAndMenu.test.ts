@@ -462,7 +462,7 @@ describe('GameUI Title Screen Sidebar & In-Sidebar Settings Switch', () => {
     expect(root.querySelector('#title-overlay')!.classList.contains('hidden')).toBe(true);
   });
 
-  it('clicking ⚙ Sanctuary Settings flips sidebar to in-drawer settings without opening pause modal (Bugfix)', () => {
+  it('opens full-screen Settings from the title with side tabs and no in-game actions', () => {
     const ui = new GameUI(root as any, handlers, DEFAULT_SETTINGS);
 
     const settingsModal = root.querySelector('#settings-modal')!;
@@ -471,26 +471,19 @@ describe('GameUI Title Screen Sidebar & In-Sidebar Settings Switch', () => {
     const titleSettingsBtn = root.querySelector('#btn-title-settings')!;
     titleSettingsBtn.click();
 
-    // View switched to settings inside sidebar
     expect(ui.getTitleView()).toBe('settings');
     expect(ui.isTitleSettingsOpen()).toBe(true);
-
-    // BUGFIX VERIFICATION: The in-game pause modal remains HIDDEN
-    expect(settingsModal.classList.contains('hidden')).toBe(true);
-
-    // Prominent '← Back to Title' button
-    const backBtn = root.querySelector('#btn-sidebar-back');
-    expect(backBtn).not.toBeNull();
-    expect(backBtn!.textContent).toContain('Back to Title');
-
-    // Settings controls are present in the sidebar
-    expect(root.querySelector('[data-sidebar-preset="ultra"]')).not.toBeNull();
-    expect(root.querySelector('[data-sidebar-fps="120"]')).not.toBeNull();
-    expect(root.querySelector('[data-sidebar-ctrl="mobile"]')).not.toBeNull();
-    expect(root.querySelector('#sidebar-opt-fps')).not.toBeNull();
-    expect(root.querySelector('#sidebar-opt-audio')).not.toBeNull();
-    expect(root.querySelector('#sidebar-opt-sens')).not.toBeNull();
-    expect(root.querySelector('#sidebar-btn-worked')).not.toBeNull();
+    expect(settingsModal.classList.contains('hidden')).toBe(false);
+    expect(settingsModal.querySelector('.settings-sidebar')!.textContent).toContain('Sanctuary');
+    expect(settingsModal.querySelector('#opt-close')!.textContent).toContain('Back to Title');
+    expect(settingsModal.querySelector('#opt-quit-title')).toBeNull();
+    expect(settingsModal.querySelector('[data-warp="hub"]')).toBeNull();
+    settingsModal.querySelector('#tab-controls')!.click();
+    expect(settingsModal.querySelector('#tab-body-controls')!.classList.contains('hidden')).toBe(false);
+    settingsModal.querySelector('#tab-dev')!.click();
+    expect(settingsModal.querySelector('#tab-body-dev')!.classList.contains('hidden')).toBe(false);
+    expect(settingsModal.querySelector('#dev-worked')).not.toBeNull();
+    expect(settingsModal.querySelector('#dev-god')).toBeNull();
   });
 
   it('clicking ← Back to Title restores main title view', () => {
@@ -498,7 +491,7 @@ describe('GameUI Title Screen Sidebar & In-Sidebar Settings Switch', () => {
     ui.openTitleSettings();
     expect(ui.getTitleView()).toBe('settings');
 
-    const backBtn = root.querySelector('#btn-sidebar-back')!;
+    const backBtn = root.querySelector('#opt-close')!;
     backBtn.click();
 
     expect(ui.getTitleView()).toBe('main');
@@ -511,35 +504,36 @@ describe('GameUI Title Screen Sidebar & In-Sidebar Settings Switch', () => {
     ui.openTitleSettings();
 
     // 1. Change Preset to Ultra
-    const ultraBtn = root.querySelector('[data-sidebar-preset="ultra"]')!;
+    const ultraBtn = root.querySelector('[data-preset="ultra"]')!;
     ultraBtn.click();
     expect(updateSettingsSpy).toHaveBeenLastCalledWith(
       expect.objectContaining({ preset: 'ultra' }),
     );
 
     // 2. Change Target FPS to 120
-    const fpsBtn = root.querySelector('[data-sidebar-fps="120"]')!;
+    const fpsBtn = root.querySelector('[data-fps="120"]')!;
     fpsBtn.click();
     expect(updateSettingsSpy).toHaveBeenLastCalledWith(
       expect.objectContaining({ fpsCap: 120 }),
     );
 
     // 3. Change Controls Mode to mobile
-    const ctrlBtn = root.querySelector('[data-sidebar-ctrl="mobile"]')!;
+    const ctrlBtn = root.querySelector('[data-ctrl="mobile"]')!;
     ctrlBtn.click();
     expect(updateSettingsSpy).toHaveBeenLastCalledWith(
       expect.objectContaining({ controlMode: 'mobile' }),
     );
 
     // 4. Toggle Audio
-    const audioBtn = root.querySelector('#sidebar-opt-audio')!;
+    const audioBtn = root.querySelector('#opt-audio')!;
     audioBtn.click();
     expect(updateSettingsSpy).toHaveBeenLastCalledWith(
       expect.objectContaining({ audioEnabled: false }),
     );
 
     // 5. Open Worked Example
-    const workedBtn = root.querySelector('#sidebar-btn-worked')!;
+    root.querySelector('#tab-dev')!.click();
+    const workedBtn = root.querySelector('#dev-worked')!;
     workedBtn.click();
     expect(openWorkedSpy).toHaveBeenCalled();
   });
@@ -588,8 +582,8 @@ describe('GameUI Title Screen Sidebar & In-Sidebar Settings Switch', () => {
     const ui = new GameUI(root as any, handlers, DEFAULT_SETTINGS);
     ui.openTitleSettings();
 
-    const sensInput = root.querySelector('#sidebar-opt-sens') as MockElement;
-    const sensVal = root.querySelector('#sidebar-sens-val')!;
+    const sensInput = root.querySelector('#opt-sens') as MockElement;
+    const sensVal = root.querySelector('#opt-sens-value')!;
     expect(sensInput).not.toBeNull();
     expect(sensVal.textContent).toContain('1.0×');
 
@@ -619,7 +613,7 @@ describe('GameUI Title Screen Sidebar & In-Sidebar Settings Switch', () => {
 
     ui.openSettingsModal(DEFAULT_SETTINGS);
     expect(settingsModal.classList.contains('hidden')).toBe(false);
-    expect(settingsModal.querySelector('#opt-resume')).not.toBeNull();
+    expect(settingsModal.querySelector('#opt-close')!.textContent).toBe('Resume Adventure');
     expect(settingsModal.querySelector('#opt-quit-title')).not.toBeNull();
 
     ui.closeSettingsModal();
@@ -660,6 +654,7 @@ describe('GameUI Title Screen Sidebar & In-Sidebar Settings Switch', () => {
     expect(workedModal.classList.contains('hidden')).toBe(true);
 
     // 2. Opened in combat (title overlay hidden)
+    ui.showTitleMainView();
     root.querySelector('#title-overlay')!.classList.add('hidden');
     ui.showWorkedExample(dummySnapshot as any);
     expect(ui.isWorkedExampleOpen()).toBe(true);
@@ -730,8 +725,31 @@ describe('GameUI Title Screen Sidebar & In-Sidebar Settings Switch', () => {
     expect(submit).not.toHaveBeenCalled();
     confirm.click();
     expect(submit).toHaveBeenCalledWith('cos');
+    expect(ui.isRestorationOpen()).toBe(true);
+    expect(root.querySelector('#campaign-ending-title')!.textContent).toBe('Solstice Haven Saved');
+    expect(close).not.toHaveBeenCalled();
+    root.querySelector('#campaign-continue')!.click();
     expect(ui.isRestorationOpen()).toBe(false);
     expect(close).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the completed adventure until the player confirms New Game', () => {
+    const ui = new GameUI(root as any, handlers, DEFAULT_SETTINGS);
+    const close = vi.fn();
+    ui.showRestoration(() => true, close);
+    root.querySelector('#restoration-guide')!.click();
+    root.querySelector('#restoration-confirm')!.click();
+    root.querySelector('#campaign-new-game')!.click();
+    expect(root.querySelector('#campaign-ending-title')!.textContent).toBe('Start a new game?');
+    expect(startGameSpy).not.toHaveBeenCalled();
+    ui.dismissRestoration();
+    expect(root.querySelector('#campaign-ending-title')!.textContent).toBe('Solstice Haven Saved');
+    expect(close).not.toHaveBeenCalled();
+    root.querySelector('#campaign-new-game')!.click();
+    root.querySelector('#campaign-confirm-new')!.click();
+    expect(startGameSpy).toHaveBeenCalledExactlyOnceWith('new');
+    expect(ui.isRestorationOpen()).toBe(false);
+    expect(close).not.toHaveBeenCalled();
   });
 
   it('syncSettings updates title controls in place to preserve focus and slider drag', () => {
@@ -739,9 +757,9 @@ describe('GameUI Title Screen Sidebar & In-Sidebar Settings Switch', () => {
     ui.openTitleSettings();
 
     // Verify initial preset pill is high (default)
-    expect(root.querySelector('[data-sidebar-preset="high"]')!.classList.contains('active')).toBe(true);
-    const slider = root.querySelector('#sidebar-opt-sens');
-    const ultra = root.querySelector('[data-sidebar-preset="ultra"]');
+    expect(root.querySelector('[data-preset="high"]')!.classList.contains('active')).toBe(true);
+    const slider = root.querySelector('#opt-sens');
+    const ultra = root.querySelector('[data-preset="ultra"]');
 
     // Synchronize settings from outside (e.g. engine or in-game pause)
     ui.syncSettings({
@@ -754,14 +772,14 @@ describe('GameUI Title Screen Sidebar & In-Sidebar Settings Switch', () => {
       sensitivity: 1.9,
     });
 
-    expect(root.querySelector('[data-sidebar-preset="ultra"]')).toBe(ultra);
+    expect(root.querySelector('[data-preset="ultra"]')).toBe(ultra);
     expect(ultra!.getAttribute('aria-pressed')).toBe('true');
-    expect(root.querySelector('#sidebar-opt-sens')).toBe(slider);
-    expect(root.querySelector('[data-sidebar-fps="120"]')!.classList.contains('active')).toBe(true);
-    expect(root.querySelector('[data-sidebar-ctrl="mobile"]')!.classList.contains('active')).toBe(true);
-    expect(root.querySelector('#sidebar-opt-fps')!.classList.contains('active')).toBe(true);
-    expect(root.querySelector('#sidebar-opt-audio')!.textContent).toContain('MUTED');
-    expect(root.querySelector('#sidebar-sens-val')!.textContent).toBe('1.9×');
+    expect(root.querySelector('#opt-sens')).toBe(slider);
+    expect(root.querySelector('[data-fps="120"]')!.classList.contains('active')).toBe(true);
+    expect(root.querySelector('[data-ctrl="mobile"]')!.classList.contains('active')).toBe(true);
+    expect(root.querySelector('#opt-fps')!.classList.contains('active')).toBe(true);
+    expect(root.querySelector('#opt-audio')!.textContent).toContain('MUTED');
+    expect(root.querySelector('#opt-sens-value')!.textContent).toBe('1.9×');
   });
 
   it('showTitleOverlay accepts fresh settings upon returning from active journey', () => {
@@ -778,9 +796,8 @@ describe('GameUI Title Screen Sidebar & In-Sidebar Settings Switch', () => {
     expect(ui.getTitleView()).toBe('main');
 
     ui.openTitleSettings();
-    expect(root.querySelector('[data-sidebar-preset="low"]')!.classList.contains('active')).toBe(true);
-    expect(root.querySelector('#sidebar-sens-val')!.textContent).toBe('1.5×');
-    expect(root.querySelector('#sidebar-opt-audio')!.textContent).toContain('MUTED');
+    expect(root.querySelector('[data-preset="low"]')!.classList.contains('active')).toBe(true);
+    expect(root.querySelector('#opt-sens-value')!.textContent).toBe('1.5×');
   });
 
   it('simulates keyboard Esc flow: closes worked example first, then navigates to title main', () => {

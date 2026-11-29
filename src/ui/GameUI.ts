@@ -54,6 +54,13 @@ export interface TelemetrySnapshot {
 }
 
 export type AdventureEntry = 'first' | 'new' | 'continue' | 'waypoint';
+type SettingsTab = 'gameplay' | 'controls' | 'dev';
+
+const SETTINGS_SECTIONS = [
+  { id: 'gameplay', label: 'Sanctuary', icon: 'town' },
+  { id: 'controls', label: 'Controls', icon: 'book' },
+  { id: 'dev', label: 'Math & Debug', icon: 'star' },
+] as const;
 
 export interface UIHandlers {
   onStartGame: (entry: AdventureEntry) => void;
@@ -599,15 +606,13 @@ export class GameUI {
   }
 
   public showTitleMainView(): void {
-    this.titleView = 'main';
-    this.buildTitleOverlay();
-    this.titleOverlay.querySelector<HTMLButtonElement>('#btn-title-settings')?.focus({ preventScroll: true });
+    this.closeSettingsModal();
   }
 
-  public openTitleSettings(): void {
+  public openTitleSettings(tab: SettingsTab = 'gameplay'): void {
     this.titleView = 'settings';
-    this.buildTitleOverlay();
-    this.titleOverlay.querySelector<HTMLButtonElement>('#btn-sidebar-back')?.focus({ preventScroll: true });
+    this.openSettingsModal(this.currentSettings, undefined, undefined, false, undefined, tab);
+    this.titleOverlay.setAttribute('inert', '');
   }
 
   public showTitleOverlay(settings?: GameSettings): void {
@@ -615,37 +620,37 @@ export class GameUI {
       this.currentSettings = { ...settings };
     }
     this.setHUDVisible(false);
-    this.titleView = 'main';
+    this.closeSettingsModal();
     this.buildTitleOverlay();
     this.titleOverlay.classList.remove('hidden');
   }
 
   public syncSettings(settings: GameSettings): void {
     this.currentSettings = { ...settings };
-    if (!this.isTitleSettingsOpen()) return;
+    if (this.settingsModal.classList.contains('hidden')) return;
     const selections = { preset: settings.preset, fps: settings.fpsCap, ctrl: settings.controlMode };
     for (const [name, value] of Object.entries(selections)) {
-      const attribute = `data-sidebar-${name}`;
-      for (const button of this.titleOverlay.querySelectorAll(`[${attribute}]`)) {
+      const attribute = `data-${name}`;
+      for (const button of this.settingsModal.querySelectorAll(`[${attribute}]`)) {
         const active = button.getAttribute(attribute) === String(value);
         button.classList.toggle('active', active);
         button.setAttribute('aria-pressed', String(active));
       }
     }
     const switches = {
-      '#sidebar-opt-fps': [settings.showFps, 'SHOWN', 'HIDDEN'],
-      '#sidebar-guided-math': [settings.guidedMath, 'ON', 'OFF'],
-      '#sidebar-opt-audio': [settings.audioEnabled, 'ON', 'MUTED'],
+      '#opt-fps': [settings.showFps, 'SHOWN', 'HIDDEN'],
+      '#opt-guided-math': [settings.guidedMath, 'ON', 'OFF'],
+      '#opt-audio': [settings.audioEnabled, 'ON', 'MUTED'],
     } as const;
     for (const [selector, [enabled, on, off]] of Object.entries(switches)) {
-      const button = this.titleOverlay.querySelector(selector);
+      const button = this.settingsModal.querySelector(selector);
       if (!button) continue;
       button.classList.toggle('active', enabled);
       button.setAttribute('aria-pressed', String(enabled));
       button.textContent = enabled ? on : off;
     }
-    const slider = this.titleOverlay.querySelector<HTMLInputElement>('#sidebar-opt-sens');
-    const readout = this.titleOverlay.querySelector('#sidebar-sens-val');
+    const slider = this.settingsModal.querySelector<HTMLInputElement>('#opt-sens');
+    const readout = this.settingsModal.querySelector('#opt-sens-value');
     if (slider && slider.value !== String(settings.sensitivity)) slider.value = String(settings.sensitivity);
     if (readout) readout.textContent = `${settings.sensitivity.toFixed(1)}×`;
   }
@@ -659,9 +664,6 @@ export class GameUI {
     if (this.isBossRelicOpen()) {
       this.relicModal.removeAttribute('inert');
       this.relicModal.querySelector<HTMLButtonElement>('#relic-math')?.focus();
-    } else if (!this.titleOverlay.classList.contains('hidden')) {
-      this.titleOverlay.removeAttribute('inert');
-      this.titleOverlay.querySelector<HTMLButtonElement>('#sidebar-btn-worked')?.focus();
     } else if (!this.settingsModal.classList.contains('hidden')) {
       this.settingsModal.removeAttribute('inert');
       this.settingsModal.querySelector<HTMLButtonElement>('#dev-worked')?.focus();
@@ -669,14 +671,6 @@ export class GameUI {
   }
 
   public buildTitleOverlay(): void {
-    if (this.titleView === 'settings') {
-      this.renderTitleSettingsView();
-    } else {
-      this.renderTitleMainView();
-    }
-  }
-
-  private renderTitleMainView(): void {
     const hasSave = hasSavedProgression();
     const saveSummary = hasSave ? getProgressionSummary(loadProgression()) : '';
 
@@ -737,7 +731,7 @@ export class GameUI {
     const titleControlsBtn = this.titleOverlay.querySelector('#btn-title-controls');
     if (titleControlsBtn) {
       titleControlsBtn.addEventListener('click', () => {
-        this.openSettingsModal(this.currentSettings, undefined, undefined, false, undefined, 'controls');
+        this.openTitleSettings('controls');
       });
     }
 
@@ -781,159 +775,6 @@ export class GameUI {
         this.handlers.onWarpBoss(id);
       });
     }
-  }
-
-  private renderTitleSettingsView(): void {
-    const presets: GraphicsPreset[] = ['low', 'medium', 'high', 'ultra'];
-    const fpsCaps: FpsCap[] = [30, 60, 120, 0];
-    const controls: ControlSchemeMode[] = ['auto', 'desktop', 'mobile'];
-
-    this.titleOverlay.innerHTML = `
-      <div class="title-sidebar-content">
-        <div class="sidebar-settings-pane sidebar-view-pane">
-          <div class="sidebar-top-nav">
-            <button id="btn-sidebar-back" class="adv-btn sidebar-back-btn">
-              <span class="btn-arrow">←</span> Back to Title
-            </button>
-          </div>
-
-          <h2 class="sidebar-section-title">Settings</h2>
-
-          <div class="sidebar-settings-list">
-            <div class="setting-row">
-              <span class="setting-title">Graphics Preset</span>
-              <div class="pill-group">
-                ${presets
-                  .map(
-                    (p) =>
-                      `<button data-sidebar-preset="${p}" class="pill-btn ${this.currentSettings.preset === p ? 'active' : ''}" aria-pressed="${this.currentSettings.preset === p}">${PRESET_PROFILES[p].label}</button>`,
-                  )
-                  .join('')}
-              </div>
-            </div>
-
-            <div class="setting-row">
-              <span class="setting-title">Target Frame Rate</span>
-              <div class="pill-group">
-                ${fpsCaps
-                  .map(
-                    (f) =>
-                      `<button data-sidebar-fps="${f}" class="pill-btn ${this.currentSettings.fpsCap === f ? 'active' : ''}" aria-pressed="${this.currentSettings.fpsCap === f}">${f === 0 ? 'Max' : `${f}`}</button>`,
-                  )
-                  .join('')}
-              </div>
-            </div>
-
-            <div class="setting-row">
-              <span class="setting-title">Controls Mode</span>
-              <div class="pill-group">
-                ${controls
-                  .map(
-                    (c) =>
-                      `<button data-sidebar-ctrl="${c}" class="pill-btn ${this.currentSettings.controlMode === c ? 'active' : ''}" aria-pressed="${this.currentSettings.controlMode === c}">${c}</button>`,
-                  )
-                  .join('')}
-              </div>
-            </div>
-
-            <div class="setting-row inline-row">
-              <span class="setting-title">Show FPS Overlay</span>
-              <button id="sidebar-opt-fps" class="pill-btn ${this.currentSettings.showFps ? 'active' : ''}" aria-label="Show FPS overlay" aria-pressed="${this.currentSettings.showFps}">
-                ${this.currentSettings.showFps ? 'SHOWN' : 'HIDDEN'}
-              </button>
-            </div>
-
-            <div class="setting-row inline-row">
-              <span class="setting-title">Guided math</span>
-              <button id="sidebar-guided-math" class="pill-btn ${this.currentSettings.guidedMath ? 'active' : ''}" aria-label="Guided math" title="Automatically equips matching boss sigils" aria-pressed="${this.currentSettings.guidedMath}">${this.currentSettings.guidedMath ? 'ON' : 'OFF'}</button>
-            </div>
-
-            <div class="setting-row inline-row">
-              <span class="setting-title">Game Audio</span>
-              <button id="sidebar-opt-audio" class="pill-btn ${this.currentSettings.audioEnabled ? 'active' : ''}" aria-label="Game audio" aria-pressed="${this.currentSettings.audioEnabled}">
-                ${this.currentSettings.audioEnabled ? 'ON' : 'MUTED'}
-              </button>
-            </div>
-
-            <div class="setting-row">
-              <div class="setting-title-row">
-                <label for="sidebar-opt-sens" class="setting-title">Camera Sensitivity</label>
-                <span id="sidebar-sens-val" class="setting-val-badge">${this.currentSettings.sensitivity.toFixed(1)}×</span>
-              </div>
-              <input id="sidebar-opt-sens" type="range" min="0.4" max="2.2" step="0.1" value="${this.currentSettings.sensitivity}" class="adv-slider full-width" />
-            </div>
-
-            <div class="settings-group sidebar-math-group">
-              <label class="setting-label">Calculus Presentation</label>
-              <button id="sidebar-btn-worked" class="adv-btn primary" style="width:100%;">
-                Practice Derivatives
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    `;
-
-    const backBtn = this.titleOverlay.querySelector('#btn-sidebar-back');
-    if (backBtn) {
-      backBtn.addEventListener('click', () => {
-        this.showTitleMainView();
-      });
-    }
-
-    this.titleOverlay.querySelectorAll('[data-sidebar-preset]').forEach((el) => {
-      el.addEventListener('click', () => {
-        const preset = el.getAttribute('data-sidebar-preset') as GraphicsPreset;
-        this.currentSettings = { ...this.currentSettings, preset };
-        this.handlers.onUpdateSettings(this.currentSettings);
-      });
-    });
-
-    this.titleOverlay.querySelectorAll('[data-sidebar-fps]').forEach((el) => {
-      el.addEventListener('click', () => {
-        const fpsCap = Number(el.getAttribute('data-sidebar-fps')) as FpsCap;
-        this.currentSettings = { ...this.currentSettings, fpsCap };
-        this.handlers.onUpdateSettings(this.currentSettings);
-      });
-    });
-
-    this.titleOverlay.querySelectorAll('[data-sidebar-ctrl]').forEach((el) => {
-      el.addEventListener('click', () => {
-        const controlMode = el.getAttribute('data-sidebar-ctrl') as ControlSchemeMode;
-        this.currentSettings = { ...this.currentSettings, controlMode };
-        this.handlers.onUpdateSettings(this.currentSettings);
-      });
-    });
-
-    this.titleOverlay.querySelector('#sidebar-opt-fps')?.addEventListener('click', () => {
-      this.currentSettings = { ...this.currentSettings, showFps: !this.currentSettings.showFps };
-      this.handlers.onUpdateSettings(this.currentSettings);
-    });
-
-    this.titleOverlay.querySelector('#sidebar-guided-math')?.addEventListener('click', () => {
-      this.currentSettings = { ...this.currentSettings, guidedMath: !this.currentSettings.guidedMath };
-      this.handlers.onUpdateSettings(this.currentSettings);
-    });
-
-    this.titleOverlay.querySelector('#sidebar-opt-audio')?.addEventListener('click', () => {
-      this.currentSettings = { ...this.currentSettings, audioEnabled: !this.currentSettings.audioEnabled };
-      this.handlers.onUpdateSettings(this.currentSettings);
-    });
-
-    const sensInput = this.titleOverlay.querySelector('#sidebar-opt-sens') as HTMLInputElement | null;
-    const sensVal = this.titleOverlay.querySelector('#sidebar-sens-val');
-    if (sensInput) {
-      sensInput.addEventListener('input', () => {
-        const val = Number(sensInput.value);
-        this.currentSettings = { ...this.currentSettings, sensitivity: val };
-        if (sensVal) sensVal.textContent = `${val.toFixed(1)}×`;
-        this.handlers.onUpdateSettings({ ...this.currentSettings });
-      });
-    }
-
-    this.titleOverlay.querySelector('#sidebar-btn-worked')?.addEventListener('click', () => {
-      this.handlers.onOpenWorkedExample();
-    });
   }
 
   private bindTopControls(): void {
@@ -1084,12 +925,22 @@ export class GameUI {
     return !this.restorationModal.classList.contains('hidden');
   }
 
-  public closeRestoration(): void {
+  public dismissRestoration(): void {
+    if (this.restorationModal.querySelector('#campaign-cancel-new')) {
+      this.showCampaignEnding();
+      return;
+    }
+    this.closeRestoration();
+  }
+
+  private closeRestoration(startNew = false): void {
     if (!this.isRestorationOpen()) return;
     this.restorationModal.classList.add('hidden');
+    this.restorationModal.innerHTML = '';
     const onClose = this.onRestorationClose;
     this.onRestorationClose = undefined;
-    onClose?.();
+    if (startNew) this.handlers.onStartGame('new');
+    else onClose?.();
   }
 
   public showRestoration(onConfirm: (sigil: DerivativeSigilId) => boolean, onClose: () => void): void {
@@ -1137,9 +988,49 @@ export class GameUI {
     }
     this.restorationModal.querySelector('#restoration-guide')!.addEventListener('click', () => choose(RESTORATION_SIGIL));
     confirm.addEventListener('click', () => {
-      if (selected === RESTORATION_SIGIL && onConfirm(selected)) this.closeRestoration();
+      if (selected === RESTORATION_SIGIL && onConfirm(selected)) this.showCampaignEnding();
     });
     close.addEventListener('click', () => this.closeRestoration());
+    this.restorationModal.classList.remove('hidden');
+    this.focusRestorationDialog(buttons[0]!);
+  }
+
+  private showCampaignEnding(confirmNew = false): void {
+    this.restorationModal.innerHTML = `
+      <div class="adventure-modal restoration-panel campaign-ending" role="dialog" aria-modal="true"
+        aria-labelledby="campaign-ending-title" aria-describedby="campaign-ending-description">
+        ${confirmNew ? '' : `<div class="folio-heading-emblem">${FOLIO_ASTROLABE}</div>`}
+        <h2 id="campaign-ending-title">${confirmNew ? 'Start a new game?' : 'Solstice Haven Saved'}</h2>
+        <p id="campaign-ending-description">${confirmNew
+          ? 'This will replace your current adventure save.'
+          : 'The ward shines again. Solstice Haven is safe.'}</p>
+        ${confirmNew ? '' : `<ul class="campaign-ending-record">
+          <li>${folioIcon('blade')} ${CAMPAIGN_RELIC_TOTAL} guardians defeated</li>
+          <li>${folioIcon('star')} Celestial Astrolabe restored</li>
+        </ul>`}
+        <div class="restoration-actions">
+          ${confirmNew ? `
+            <button type="button" id="campaign-cancel-new" class="adv-btn primary">Cancel</button>
+            <button type="button" id="campaign-confirm-new" class="adv-btn danger">Start New Game</button>
+          ` : `
+            <button type="button" id="campaign-continue" class="adv-btn primary">Continue Exploring</button>
+            <button type="button" id="campaign-new-game" class="adv-btn">New Game</button>
+          `}
+        </div>
+      </div>
+    `;
+    const safeChoice = this.restorationModal.querySelector<HTMLButtonElement>(
+      confirmNew ? '#campaign-cancel-new' : '#campaign-continue',
+    )!;
+    const newGame = this.restorationModal.querySelector<HTMLButtonElement>(
+      confirmNew ? '#campaign-confirm-new' : '#campaign-new-game',
+    )!;
+    safeChoice.addEventListener('click', () => confirmNew ? this.showCampaignEnding() : this.closeRestoration());
+    newGame.addEventListener('click', () => confirmNew ? this.closeRestoration(true) : this.showCampaignEnding(true));
+    this.focusRestorationDialog(safeChoice);
+  }
+
+  private focusRestorationDialog(initialFocus: HTMLButtonElement): void {
     this.restorationModal.querySelector('.restoration-panel')!.addEventListener('keydown', (event) => {
       const key = event as KeyboardEvent;
       if (key.key !== 'Tab') return;
@@ -1150,8 +1041,7 @@ export class GameUI {
       key.preventDefault();
       (key.shiftKey ? last : first).focus();
     });
-    this.restorationModal.classList.remove('hidden');
-    buttons[0]?.focus();
+    initialFocus.focus({ preventScroll: true });
   }
 
   public isAtlasOpen(): boolean {
@@ -1189,6 +1079,10 @@ export class GameUI {
   public closeSettingsModal(): void {
     if (this.settingsModal.classList.contains('hidden')) return;
     this.settingsModal.classList.add('hidden');
+    if (this.titleView === 'settings') {
+      this.titleView = 'main';
+      this.titleOverlay.removeAttribute('inert');
+    }
     this.settingsOpener?.focus({ preventScroll: true });
     this.settingsOpener = null;
   }
@@ -1238,10 +1132,10 @@ export class GameUI {
     boss?: BossRuntime | null,
     freezeTheta?: boolean,
     telemetry?: TelemetrySnapshot,
-    initialTab: 'gameplay' | 'dev' | 'controls' = 'gameplay',
+    initialTab: SettingsTab = 'gameplay',
     progression?: ProgressionState,
   ): void {
-    this.currentSettings = settings;
+    this.currentSettings = { ...settings };
     if (this.settingsModal.classList.contains('hidden')) {
       const focused = document.activeElement as HTMLElement | null;
       this.settingsOpener = focused !== document.body ? focused : null;
@@ -1251,6 +1145,8 @@ export class GameUI {
     const fpsCaps: FpsCap[] = [30, 60, 120, 0];
     const controls: ControlSchemeMode[] = ['auto', 'desktop', 'mobile'];
     const activeTab = initialTab;
+    const fromTitle = this.titleView === 'settings';
+    const activeSection = SETTINGS_SECTIONS.find(({ id }) => id === activeTab)!;
 
     const maxHp = player ? computeEffectiveStat(player, 'maxHp') : BASE_MAX_HP;
     const maxStam = player ? computeEffectiveStat(player, 'maxStamina') : 100;
@@ -1266,14 +1162,26 @@ export class GameUI {
     const scaleCount = progression ? getInventoryCount(progression, 'drakeScale') : 0;
 
     this.settingsModal.innerHTML = `
-      <div class="adventure-modal settings-card pause-modal" role="dialog" aria-modal="true" aria-label="${player ? 'Pause menu' : 'Controls'}">
-        <div class="modal-tabs">
-          <button id="tab-gameplay" class="tab-btn ${activeTab === 'gameplay' ? 'active' : ''}" aria-pressed="${activeTab === 'gameplay'}">Sanctuary</button>
-          <button id="tab-controls" class="tab-btn ${activeTab === 'controls' ? 'active' : ''}" aria-pressed="${activeTab === 'controls'}">Controls</button>
-          <button id="tab-dev" class="tab-btn ${activeTab === 'dev' ? 'active' : ''}" aria-pressed="${activeTab === 'dev'}">Math &amp; Debug</button>
-        </div>
+      <div class="adventure-modal settings-card pause-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+        <aside class="settings-sidebar">
+          <h1 id="settings-title">Settings</h1>
+          <div class="modal-tabs" role="tablist" aria-label="Settings sections" aria-orientation="vertical">
+            ${SETTINGS_SECTIONS.map(({ id, label, icon }) => `
+              <button type="button" id="tab-${id}" role="tab" class="tab-btn ${activeTab === id ? 'active' : ''}"
+                aria-selected="${activeTab === id}" aria-controls="tab-body-${id}" tabindex="${activeTab === id ? 0 : -1}">
+                ${folioIcon(icon)}<span>${label}</span>
+              </button>`).join('')}
+          </div>
+        </aside>
+        <div class="settings-main">
+          <header class="settings-header">
+            <h2 id="settings-section-title">${activeSection.label}</h2>
+            <button id="opt-close" class="adv-btn">${fromTitle ? 'Back to Title' : 'Resume Adventure'}</button>
+          </header>
+          <div class="settings-scroll">
 
-        <div id="tab-body-gameplay" class="tab-body ${activeTab === 'gameplay' ? '' : 'hidden'}">
+        <div id="tab-body-gameplay" class="tab-body ${activeTab === 'gameplay' ? '' : 'hidden'}" role="tabpanel" aria-labelledby="tab-gameplay">
+          ${fromTitle ? '' : `
           <!-- Hero Status Card -->
           <div class="hero-pause-card">
             <div class="hero-pause-header">
@@ -1357,9 +1265,6 @@ export class GameUI {
 
           <!-- Sanctuary Action Buttons -->
           <div class="pause-actions-grid">
-            <button id="opt-resume" class="adv-btn primary pause-btn">
-              <span class="btn-icon">${folioIcon('arrow')}</span> Resume Adventure <span class="kbd-hint">Esc</span>
-            </button>
             <button id="opt-fullscreen" class="adv-btn pause-btn">
               <span class="btn-icon">${folioIcon('expand')}</span> Toggle Fullscreen Mode
             </button>
@@ -1387,6 +1292,7 @@ export class GameUI {
               <button data-warp="dragon" class="adv-btn sm">Skyridge Peak</button>
             </div>
           </div>
+          `}
 
           <div class="setting-row">
             <span class="setting-title">Graphics Preset</span>
@@ -1440,18 +1346,13 @@ export class GameUI {
           </div>
 
           <div class="setting-row">
-            <span class="setting-title">Camera Sensitivity (${settings.sensitivity.toFixed(1)}×)</span>
+            <label for="opt-sens" class="setting-title">Camera Sensitivity <span id="opt-sens-value">${settings.sensitivity.toFixed(1)}×</span></label>
             <input id="opt-sens" type="range" min="0.4" max="2.2" step="0.1" value="${settings.sensitivity}" class="adv-slider" />
           </div>
         </div>
 
         <!-- Tab: Controls Guide (PC & Mobile) -->
-        <div id="tab-body-controls" class="tab-body ${activeTab === 'controls' ? '' : 'hidden'}">
-          <div class="controls-guide-hero">
-            <div class="guide-hero-title">Controls guide</div>
-
-          </div>
-
+        <div id="tab-body-controls" class="tab-body ${activeTab === 'controls' ? '' : 'hidden'}" role="tabpanel" aria-labelledby="tab-controls">
           <div class="controls-guide-grid">
             <!-- Desktop Column -->
             <div class="controls-column desktop-column">
@@ -1581,13 +1482,13 @@ export class GameUI {
           </div>
         </div>
 
-        <div id="tab-body-dev" class="tab-body ${activeTab === 'dev' ? '' : 'hidden'}">
+        <div id="tab-body-dev" class="tab-body ${activeTab === 'dev' ? '' : 'hidden'}" role="tabpanel" aria-labelledby="tab-dev">
           <section class="math-practice-row">
             <div><h2>Practice derivatives</h2><p>Work through the six trigonometric rules.</p></div>
             <button id="dev-worked" class="adv-btn primary">Open practice ${folioIcon('arrow')}</button>
           </section>
 
-          <section class="math-debug-tools">
+          ${fromTitle ? '' : `<section class="math-debug-tools">
             <h2>Encounter tools</h2>
             <div class="debug-control-grid">
               <button id="dev-god" class="adv-btn" aria-pressed="${!!player?.godMode}">God mode <span>${player?.godMode ? 'On' : 'Off'}</span></button>
@@ -1595,7 +1496,7 @@ export class GameUI {
               <button id="dev-freeze" class="adv-btn" aria-pressed="${!!freezeTheta}">Freeze θ <span>${freezeTheta ? 'On' : 'Off'}</span></button>
               <button id="dev-stagger" class="adv-btn" ${boss ? '' : 'disabled'}>Stagger boss ${folioIcon('target')}</button>
             </div>
-          </section>
+          </section>`}
 
           ${
             telemetry
@@ -1613,8 +1514,7 @@ export class GameUI {
           }
         </div>
 
-        <div class="modal-footer">
-          <button id="opt-close" class="adv-btn primary">${player ? 'Resume Adventure' : 'Back to Title'}</button>
+          </div>
         </div>
       </div>
     `;
@@ -1632,28 +1532,35 @@ export class GameUI {
       });
     });
 
-    const tabGameplay = this.settingsModal.querySelector('#tab-gameplay')!;
-    const tabControls = this.settingsModal.querySelector('#tab-controls')!;
-    const tabDev = this.settingsModal.querySelector('#tab-dev')!;
-    const bodyGameplay = this.settingsModal.querySelector('#tab-body-gameplay')!;
-    const bodyControls = this.settingsModal.querySelector('#tab-body-controls')!;
-    const bodyDev = this.settingsModal.querySelector('#tab-body-dev')!;
-
-    const switchTab = (t: 'gameplay' | 'controls' | 'dev') => {
-      tabGameplay.classList.toggle('active', t === 'gameplay');
-      tabControls.classList.toggle('active', t === 'controls');
-      tabDev.classList.toggle('active', t === 'dev');
-      tabGameplay.setAttribute('aria-pressed', String(t === 'gameplay'));
-      tabControls.setAttribute('aria-pressed', String(t === 'controls'));
-      tabDev.setAttribute('aria-pressed', String(t === 'dev'));
-      bodyGameplay.classList.toggle('hidden', t !== 'gameplay');
-      bodyControls.classList.toggle('hidden', t !== 'controls');
-      bodyDev.classList.toggle('hidden', t !== 'dev');
+    const scroll = this.settingsModal.querySelector<HTMLElement>('.settings-scroll')!;
+    const heading = this.settingsModal.querySelector('#settings-section-title')!;
+    const sections = SETTINGS_SECTIONS.map((section) => ({
+      ...section,
+      tab: this.settingsModal.querySelector<HTMLButtonElement>(`#tab-${section.id}`)!,
+      panel: this.settingsModal.querySelector(`#tab-body-${section.id}`)!,
+    }));
+    const switchTab = ({ id, label, tab }: typeof sections[number]) => {
+      for (const section of sections) {
+        const selected = section.id === id;
+        section.tab.classList.toggle('active', selected);
+        section.tab.setAttribute('aria-selected', String(selected));
+        section.tab.setAttribute('tabindex', selected ? '0' : '-1');
+        section.panel.classList.toggle('hidden', !selected);
+      }
+      heading.textContent = label;
+      scroll.scrollTop = 0;
+      tab.focus({ preventScroll: true });
     };
-
-    tabGameplay.addEventListener('click', () => switchTab('gameplay'));
-    tabControls.addEventListener('click', () => switchTab('controls'));
-    tabDev.addEventListener('click', () => switchTab('dev'));
+    sections.forEach((section, index) => {
+      section.tab.addEventListener('click', () => switchTab(section));
+      section.tab.addEventListener('keydown', (event) => {
+        const last = sections.length - 1;
+        const nextTab = { ArrowUp: (index + last) % sections.length, ArrowDown: (index + 1) % sections.length, Home: 0, End: last }[event.key];
+        if (nextTab === undefined) return;
+        event.preventDefault();
+        switchTab(sections[nextTab]!);
+      });
+    });
 
     this.settingsModal.querySelector('#opt-fullscreen')?.addEventListener('click', () => {
       fullscreenManager.toggle();
@@ -1661,11 +1568,6 @@ export class GameUI {
 
     this.settingsModal.querySelector('#guide-opt-fullscreen')?.addEventListener('click', () => {
       fullscreenManager.toggle();
-    });
-
-    this.settingsModal.querySelector('#opt-resume')?.addEventListener('click', () => {
-      this.closeSettingsModal();
-      this.handlers.onCloseSettings();
     });
 
     this.settingsModal.querySelector('#opt-save')?.addEventListener('click', () => {
@@ -1693,55 +1595,48 @@ export class GameUI {
       });
     });
 
+    const updateSettings = (change: Partial<GameSettings>) => {
+      const next = { ...this.currentSettings, ...change };
+      this.syncSettings(next);
+      this.handlers.onUpdateSettings(next);
+    };
+
     this.settingsModal.querySelectorAll('[data-preset]').forEach((el) => {
       el.addEventListener('click', () => {
         const preset = el.getAttribute('data-preset') as GraphicsPreset;
-        const next = { ...settings, preset };
-        this.handlers.onUpdateSettings(next);
-        this.openSettingsModal(next, player, boss, freezeTheta, telemetry, 'gameplay', progression);
+        updateSettings({ preset });
       });
     });
 
     this.settingsModal.querySelectorAll('[data-fps]').forEach((el) => {
       el.addEventListener('click', () => {
         const fpsCap = Number(el.getAttribute('data-fps')) as FpsCap;
-        const next = { ...settings, fpsCap };
-        this.handlers.onUpdateSettings(next);
-        this.openSettingsModal(next, player, boss, freezeTheta, telemetry, 'gameplay', progression);
+        updateSettings({ fpsCap });
       });
     });
 
     this.settingsModal.querySelectorAll('[data-ctrl]').forEach((el) => {
       el.addEventListener('click', () => {
         const controlMode = el.getAttribute('data-ctrl') as ControlSchemeMode;
-        const next = { ...settings, controlMode };
-        this.handlers.onUpdateSettings(next);
-        this.openSettingsModal(next, player, boss, freezeTheta, telemetry, 'gameplay', progression);
+        updateSettings({ controlMode });
       });
     });
 
     this.settingsModal.querySelector('#opt-fps')!.addEventListener('click', () => {
-      const next = { ...settings, showFps: !settings.showFps };
-      this.handlers.onUpdateSettings(next);
-      this.openSettingsModal(next, player, boss, freezeTheta, telemetry, 'gameplay', progression);
+      updateSettings({ showFps: !this.currentSettings.showFps });
     });
 
     this.settingsModal.querySelector('#opt-guided-math')?.addEventListener('click', () => {
-      const next = { ...settings, guidedMath: !settings.guidedMath };
-      this.handlers.onUpdateSettings(next);
-      this.openSettingsModal(next, player, boss, freezeTheta, telemetry, 'gameplay', progression);
+      updateSettings({ guidedMath: !this.currentSettings.guidedMath });
     });
 
     this.settingsModal.querySelector('#opt-audio')!.addEventListener('click', () => {
-      const next = { ...settings, audioEnabled: !settings.audioEnabled };
-      this.handlers.onUpdateSettings(next);
-      this.openSettingsModal(next, player, boss, freezeTheta, telemetry, 'gameplay', progression);
+      updateSettings({ audioEnabled: !this.currentSettings.audioEnabled });
     });
 
     const sensInput = this.settingsModal.querySelector('#opt-sens') as HTMLInputElement;
     sensInput.addEventListener('input', () => {
-      settings.sensitivity = Number(sensInput.value);
-      this.handlers.onUpdateSettings({ ...settings });
+      updateSettings({ sensitivity: Number(sensInput.value) });
     });
 
     this.settingsModal.querySelector('#dev-worked')?.addEventListener('click', () => {
@@ -1763,7 +1658,7 @@ export class GameUI {
 
     this.settingsModal.querySelector('#opt-close')!.addEventListener('click', () => {
       this.closeSettingsModal();
-      this.handlers.onCloseSettings();
+      if (!fromTitle) this.handlers.onCloseSettings();
     });
 
     const dialog = this.settingsModal.querySelector('.settings-card')!;
@@ -1771,13 +1666,14 @@ export class GameUI {
       const key = event as KeyboardEvent;
       if (key.key !== 'Tab') return;
       const controls = Array.from(dialog.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled)'))
-        .filter((element) => element.getClientRects().length > 0);
+        .filter((element) => element.getAttribute('tabindex') !== '-1' && element.getClientRects().length > 0);
       const first = controls[0];
       const last = controls.at(-1);
       if (!first || !last || document.activeElement !== (key.shiftKey ? first : last)) return;
       key.preventDefault();
       (key.shiftKey ? last : first).focus();
     });
+    this.syncSettings(settings);
     this.settingsModal.querySelector<HTMLButtonElement>(`#tab-${activeTab}`)?.focus({ preventScroll: true });
   }
 
@@ -1860,14 +1756,13 @@ export class GameUI {
 
   public showWorkedExample(snapshot: WorkedExampleSnapshot, practice = false): void {
     const fromRelic = this.isBossRelicOpen();
-    const fromTitle = !this.titleOverlay.classList.contains('hidden');
+    const fromTitle = this.isTitleSettingsOpen();
     const fromMenu = !this.settingsModal.classList.contains('hidden');
     const closeLabel = fromRelic ? 'Back to Relic' : fromTitle ? 'Return to Sanctuary Settings'
       : fromMenu ? 'Back to Sanctuary Menu' : 'Resume Combat';
     const fn = snapshot.functionId ?? 'sin';
 
     if (fromRelic) this.relicModal.setAttribute('inert', '');
-    else if (fromTitle) this.titleOverlay.setAttribute('inert', '');
     else if (fromMenu) this.settingsModal.setAttribute('inert', '');
     this.workedModal.classList.remove('hidden');
     this.workedModal.innerHTML = `

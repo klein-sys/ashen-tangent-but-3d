@@ -441,7 +441,7 @@ export class GameEngine {
           return;
         }
         if (this.ui.isRestorationOpen()) {
-          this.ui.closeRestoration();
+          this.ui.dismissRestoration();
           return;
         }
         if (this.ui.isSigilPickerOpen()) {
@@ -468,6 +468,8 @@ export class GameEngine {
     this.ui = new GameUI(uiRoot, {
       onStartGame: (entry) => {
         if (entry === 'new') {
+          this.started = false;
+          this.ui.setHUDVisible(false);
           this.progression = resetProgression();
           this.metAurelius = false;
           this.village.astrolabe.setRestored(false);
@@ -479,6 +481,7 @@ export class GameEngine {
           this.restoreBossesFromProgression();
         }
         if (entry === 'first' || entry === 'new') {
+          this.audio.setMusicActive(false);
           this.input.setUiBlocked(true);
           this.input.setPointerLockAllowed(false);
           this.opening.play(this.settings, (video) => this.audio.connectOpeningVideo(video), () => this.beginGameplay());
@@ -839,7 +842,6 @@ export class GameEngine {
       this.vfx.spawnBurst(position.clone().add(new THREE.Vector3(0, 2.75, 0)), 0xffe49c, 45, 5.5, 1.5);
       this.audio.playChime(true);
       this.updateCampaignObjective();
-      this.ui.showToast('Aurelius · The Astrolabe shines again. Solstice Haven is safe.', 7000);
       return true;
     }, () => this.restoreGameplayInput());
   }
@@ -1724,6 +1726,8 @@ export class GameEngine {
   }
 
   private finishBossVictory(boss: BossRuntime): void {
+    const finalGuardian = !this.progression.bossRelics[boss.id]
+      && BOSS_ORDER.every((id) => id === boss.id || !!this.progression.bossRelics[id]);
     recordBossRelic(this.progression.bossRelics, boss.id, boss, this.attemptEvidence);
     recordBossDefeat(this.progression, boss.id, 250);
     applyProgressionToPlayer(this.player, computeEffectiveStats(this.progression));
@@ -1735,7 +1739,9 @@ export class GameEngine {
 
     this.vfx.spawnBurst(new THREE.Vector3(boss.x, boss.y + 1.8, boss.z), 0xffe49c, 32, 9.0, 0.65);
     this.audio.playChime(true);
-    this.ui.showToast(`Victory · +250 XP · Inspect ${BOSS_RELIC_NAMES[boss.id]}`, 6000);
+    this.ui.showToast(finalGuardian
+      ? 'All guardians defeated. Collect any remaining relics.'
+      : `Victory · +250 XP · Inspect ${BOSS_RELIC_NAMES[boss.id]}`, 6000);
   }
 
   private resolvePlayerProjectileHitMinion(minion: MinionRuntime, cast: ResonanceCast): void {
